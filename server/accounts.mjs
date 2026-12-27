@@ -70,7 +70,7 @@ async function readJSON(req, limit) {
   throw new ApiError(400, '请求格式不正确')
 }
 
-// One local service, so cap total work as well as failed attempts per account.
+// One service process, so cap total work as well as failed attempts per account.
 function authLimiter() {
   const attempts = []
   let pending = 0
@@ -101,10 +101,14 @@ export function createAccounts(origin) {
   if (origin && (!configured || !isAbsolute(configured) || !relative(localDir, resolve(configured)))) fail()
   const directory = configured || localDir
   mkdirSync(directory, { recursive: true, mode: 0o700 })
+  if (!origin && existsSync(join(directory, 'site-profiles.sqlite')))
+    throw new Error('该 PARROT_DATA_DIR 为网站档案目录，请使用单独的本机目录')
   if (
-    origin && (existsSync(join(directory, 'profiles.sqlite')) ||
+    origin &&
+    (existsSync(join(directory, 'profiles.sqlite')) ||
       (existsSync(localDir) && !relative(realpathSync(localDir), realpathSync(directory))))
-  ) fail()
+  )
+    fail()
   const db = new DatabaseSync(join(directory, origin ? 'site-profiles.sqlite' : 'profiles.sqlite'))
   if (origin) {
     // Prevent a misconfigured second site from opening a different site's accounts.
@@ -167,24 +171,31 @@ export function createAccounts(origin) {
     const setCookie = (token, seconds) =>
       res.setHeader(
         'Set-Cookie',
-        cookie + '=' + token + (origin ? '; Path=/; Secure' : '; Path=/api') + '; HttpOnly; SameSite=Strict; Max-Age=' + seconds,
+        cookie +
+          '=' +
+          token +
+          (origin ? '; Path=/; Secure' : '; Path=/api') +
+          '; HttpOnly; SameSite=Strict; Max-Age=' +
+          seconds,
       )
     const expected = origin || 'http://' + req.headers.host
     const source = req.headers['sec-fetch-site']
-    if (origin && (
-      (req.headers.origin !== undefined && req.headers.origin !== expected) ||
-      (source !== undefined && source !== 'same-origin') ||
-      (req.method === 'GET' && !req.headers.origin && source !== 'same-origin' && req.headers['x-parrot-client'] !== 'game')
-    )) throw new ApiError(403, '请从本站游戏页面操作')
+    if (
+      origin &&
+      ((req.headers.origin !== undefined && req.headers.origin !== expected) ||
+        (source !== undefined && source !== 'same-origin') ||
+        (req.method === 'GET' &&
+          !req.headers.origin &&
+          source !== 'same-origin' &&
+          req.headers['x-parrot-client'] !== 'game'))
+    )
+      throw new ApiError(403, '请从本站游戏页面操作')
     if (path === '/api/me' && req.method === 'GET') return current(digest)
     if (!['/api/register', '/api/login', '/api/logout', '/api/save', '/api/me'].includes(path))
       throw new ApiError(404, '没有这个接口')
     if (path === '/api/me' || req.method !== (path === '/api/save' ? 'PUT' : 'POST'))
       throw new ApiError(405, '请求方式不正确')
-    if (
-      req.headers.origin !== expected ||
-      (source && source !== 'same-origin')
-    )
+    if (req.headers.origin !== expected || (source && source !== 'same-origin'))
       throw new ApiError(403, origin ? '请从本站游戏页面操作' : '请从本机游戏页面操作')
     const body = await readJSON(req, path === '/api/save' ? 512 * 1024 : 4096)
     const switched = () => new ApiError(409, '登录状态已变化，请刷新页面')

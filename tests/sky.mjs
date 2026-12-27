@@ -174,6 +174,16 @@ try {
     if (scene === 'home') {
       assert.match(await at('navigate').textContent(), /欢聚客厅/)
       await checkNavigation()
+      if (touch) await action('treasureButton')
+      else await p.keyboard.press('t')
+      await mode('atlas')
+      assert.ok(await at('clueCards').isVisible())
+      assert.match(await at('clueCards').textContent(), /沙发/)
+      assert.equal(await p.locator('#clueCards .clue').count(), 4)
+      await action('flightTab')
+      assert.ok(await at('atlasMap').isVisible())
+      await action('atlasClose')
+      await mode('play')
     }
     await fly()
     await tick(18)

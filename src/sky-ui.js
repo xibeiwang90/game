@@ -248,9 +248,7 @@ export function skyStops(w, r, go, fromMenu) {
     $('detail').textContent = show
       ? '本图发现 ' + progress + '　个人宝藏积分 ' + treasureStats().points
       : routeDetail
-    $('atlasTip').textContent = show
-      ? '寻找紫色标记，按提示完成动作。每件宝藏只计分一次。'
-      : routeTip
+    $('atlasTip').textContent = show ? '寻找紫色标记，按提示完成动作。每件宝藏只计分一次。' : routeTip
     if (!show) chartSky(w, r)
   }
   $('treasureTab').onclick = () => showClues(true)

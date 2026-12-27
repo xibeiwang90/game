@@ -16,7 +16,8 @@ const origin = 'https://' + host
 
 test('HTTPS 网站账号只认本站代理，重启后读取独立积分，和便携版隔离', { timeout: 45000 }, async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'parrot-site-'))
-  const local = join(root, 'pc'), site = join(root, 'site')
+  const local = join(root, 'pc'),
+    site = join(root, 'site')
   let server, port
   async function stop() {
     if (server && server.exitCode === null && server.signalCode === null) {
@@ -37,10 +38,14 @@ test('HTTPS 网站账号只认本站代理，重启后读取独立积分，和�
     if (directory) env.PARROT_DATA_DIR = directory
     server = spawn(process.execPath, [script], { cwd: root, windowsHide: true, env })
     let errors = ''
-    server.stderr.on('data', (chunk) => { errors += chunk })
+    server.stderr.on('data', (chunk) => {
+      errors += chunk
+    })
     const [line] = await Promise.race([
       once(server.stdout, 'data'),
-      once(server, 'close').then(() => { throw new Error(errors || '服务启动失败') }),
+      once(server, 'close').then(() => {
+        throw new Error(errors || '服务启动失败')
+      }),
     ])
     const url = new URL(line.toString().trim())
     assert.equal(url.hostname, '127.0.0.1')
@@ -56,27 +61,40 @@ test('HTTPS 网站账号只认本站代理，重启后读取独立积分，和�
       ...(body ? { Origin: localMode ? 'http://127.0.0.1:' + port : origin } : {}),
       ...(cookie ? { Cookie: cookie } : {}),
       ...(session ? { 'X-Parrot-Session': session } : {}),
-      ...headers
+      ...headers,
     }
     for (const key of Object.keys(h)) if (h[key] === null) delete h[key]
     return new Promise((resolve, reject) => {
       const req = request({ hostname: '127.0.0.1', port, path, method, headers: h, agent: false }, (res) => {
         let raw = ''
         res.setEncoding('utf8')
-        res.on('data', (chunk) => { raw += chunk })
-        res.on('end', () => resolve({
-          status: res.statusCode,
-          headers: res.headers,
-          result: path.startsWith('/api/') ? JSON.parse(raw) : null,
-        }))
+        res.on('data', (chunk) => {
+          raw += chunk
+        })
+        res.on('end', () =>
+          resolve({
+            status: res.statusCode,
+            headers: res.headers,
+            result: path.startsWith('/api/') ? JSON.parse(raw) : null,
+          }),
+        )
       })
       req.on('error', reject)
       req.end(JSON.stringify(body))
     })
   }
 
-  for (const bad of ['', 'http://' + host, origin + '/', origin + '/api', origin + '?x=1',
-    'https://*.' + host, 'https://x@' + host, 'https://127.0.0.1', 'https://localhost']) {
+  for (const bad of [
+    '',
+    'http://' + host,
+    origin + '/',
+    origin + '/api',
+    origin + '?x=1',
+    'https://*.' + host,
+    'https://x@' + host,
+    'https://127.0.0.1',
+    'https://localhost',
+  ]) {
     await assert.rejects(start(site, bad), /PARROT_PUBLIC_ORIGIN/)
   }
   await assert.rejects(start(undefined, origin), /PARROT_DATA_DIR/)
@@ -95,14 +113,21 @@ test('HTTPS 网站账号只认本站代理，重启后读取独立积分，和�
   assert.equal(me.headers['x-parrot-service'], 'macaw-seed-run/accounts-v1')
   for (const headers of [
     { Host: 'other.example.test', 'X-Forwarded-Host': host },
-    { 'X-Forwarded-Proto': 'http' }, { 'X-Forwarded-Proto': null },
-    { Origin: origin + '.other.test' }, { 'Sec-Fetch-Site': 'same-site' },
-  ]) assert.equal((await send('/api/me', { headers })).status, 403)
+    { 'X-Forwarded-Proto': 'http' },
+    { 'X-Forwarded-Proto': null },
+    { Origin: origin + '.other.test' },
+    { 'Sec-Fetch-Site': 'same-site' },
+  ])
+    assert.equal((await send('/api/me', { headers })).status, 403)
   assert.equal((await send('/', { localMode: true })).status, 403)
   for (const headers of [
-    { Origin: null }, { Origin: 'http://' + host }, { Origin: origin + ':8443' },
-    { Origin: 'https://other.example.test' }, { 'Sec-Fetch-Site': 'cross-site' },
-  ]) assert.equal((await send('/api/register', { body, headers })).status, 403)
+    { Origin: null },
+    { Origin: 'http://' + host },
+    { Origin: origin + ':8443' },
+    { Origin: 'https://other.example.test' },
+    { 'Sec-Fetch-Site': 'cross-site' },
+  ])
+    assert.equal((await send('/api/register', { body, headers })).status, 403)
 
   const reg = await send('/api/register', { body })
   assert.equal(reg.status, 200)
@@ -115,6 +140,7 @@ test('HTTPS 网站账号只认本站代理，重启后读取独立积分，和�
   assert.equal((await send('/api/save', { ...identity, body: { version: 0, data } })).status, 200)
   await stop()
   assert.deepEqual(await readdir(site), ['site-profiles.sqlite'])
+  await assert.rejects(start(site), /PARROT_DATA_DIR/)
   await assert.rejects(start(site, 'https://other.example.test'), /PARROT_PUBLIC_ORIGIN/)
   await start(site, origin)
   assert.deepEqual((await send('/api/me', identity)).result.data, data)

@@ -21,7 +21,8 @@ export function passport({ game, bind, setMode, mode, go }) {
   const team = game.options
   const scope = account.website ? '本站' : '本机'
   if (account.website)
-    $('accountLocation').textContent = '账号和存档保存在本站服务器。请使用专用密码，公用设备上玩完请退出登录。'
+    $('accountLocation').textContent =
+      '账号和存档保存在本站服务器。请使用专用密码，公用设备上玩完请退出登录。'
   let register = false,
     busy = false
   function refresh() {
@@ -190,7 +191,11 @@ export function passport({ game, bind, setMode, mode, go }) {
     pressed('loginTab', !value)
     pressed('registerTab', value)
     $('copyOption').hidden = !value || !!account.user
-    $('profileTitle').textContent = value ? '新建玩家档案' : account.user ? '切换账号' : '登录' + scope + '账号'
+    $('profileTitle').textContent = value
+      ? '新建玩家档案'
+      : account.user
+        ? '切换账号'
+        : '登录' + scope + '账号'
     const points = treasureStats().points
     $('authHint').textContent = account.user
       ? '当前玩家 · ' + account.user

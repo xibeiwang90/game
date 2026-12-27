@@ -20,7 +20,9 @@ function publicSite(value) {
     url.hostname.length > 253 ||
     url.hostname.split('.').some((label) => !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label))
   )
-    throw new Error('PARROT_PUBLIC_ORIGIN 应为完整的 HTTPS 站点地址，例如 https://play.example.com，不含路径或末尾斜线')
+    throw new Error(
+      'PARROT_PUBLIC_ORIGIN 应为完整的 HTTPS 站点地址，例如 https://play.example.com，不含路径或末尾斜线',
+    )
   return url
 }
 const site = publicSite(process.env.PARROT_PUBLIC_ORIGIN)

@@ -14,7 +14,7 @@ test('only distinct, known treasures count after a reload or a replay', () => {
     setItem: (k, v) => values.set(k, v),
   }
   const first = secretCatalog[0]
-  values.set(key, JSON.stringify({found: [first.id, first.id, 'not-a-prize'], points: 9999999}))
+  values.set(key, JSON.stringify({ found: [first.id, first.id, 'not-a-prize'], points: 9999999 }))
   assert.equal(claimTreasure(first.id, store), 0)
   assert.equal(claimTreasure('not-a-prize', store), 0)
   assert.equal(treasureStats(store).points, first.points)
@@ -23,7 +23,10 @@ test('only distinct, known treasures count after a reload or a replay', () => {
     assert.equal(claimTreasure(item.id, store), item.points)
     assert.equal(claimTreasure(item.id, store), 0)
   }
-  assert.equal(treasureStats(store).points, secretCatalog.reduce((sum, p) => sum + p.points, 0))
+  assert.equal(
+    treasureStats(store).points,
+    secretCatalog.reduce((sum, p) => sum + p.points, 0),
+  )
   assert.equal(treasureStats(store).found, secretCatalog.length)
   assert.deepEqual([...values.keys()], [key])
 })
@@ -31,21 +34,21 @@ test('only distinct, known treasures count after a reload or a replay', () => {
 const home = rangeOf(worlds[0]).map
 const sprint = { z: -1, limit: SPRINT }
 test('ground speed builds smoothly through 5 m/s and caps at 14 even on a running landing', () => {
-  const r = new Run(undefined, home, {food:'seed',bird:'lorikeet'})
+  const r = new Run(undefined, home, { food: 'seed', bird: 'lorikeet' })
   assert.equal(r.speed, 0)
-  for (let i=0;i<80;i++) {
+  for (let i = 0; i < 80; i++) {
     const v = r.speed
-    r.tick(1/120,sprint)
-    assert.ok(r.speed >= v && r.speed - v < .3 && r.speed <= SPRINT)
-    if (i === 17) assert.ok(Math.abs(r.speed - 5) < .2)
+    r.tick(1 / 120, sprint)
+    assert.ok(r.speed >= v && r.speed - v < 0.3 && r.speed <= SPRINT)
+    if (i === 17) assert.ok(Math.abs(r.speed - 5) < 0.2)
   }
   assert.equal(r.speed, 14)
   r.reset()
   r.press('fly')
-  for (let i=0;i<91;i++) r.tick(1/120,sprint)
+  for (let i = 0; i < 91; i++) r.tick(1 / 120, sprint)
   assert.ok(r.speed > SPRINT)
   r.press('fly')
-  for (let i=0;i<180 && r.wing;i++) r.tick(1/120,sprint)
+  for (let i = 0; i < 180 && r.wing; i++) r.tick(1 / 120, sprint)
   assert.ok(!r.wing && !r.air && !r.crash)
   assert.equal(r.speed, 14)
   assert.equal(Math.hypot(r.vx, r.vz), r.speed)

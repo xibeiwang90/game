@@ -546,11 +546,16 @@ export class Run {
             : 39
     // Ease into a sprint above 5 m/s on the open maps. Never slow braking,
     // steering or a timed roll to achieve the acceleration curve.
-    const speedingUp = !this.air && !this.spin && desired > oldSpeed && Math.abs(turn) < 0.14 &&
-      (tx * this.vx + tz * this.vz >= oldSpeed * desired * 0.99)
-    const drive = speedingUp && limit > CRUISE
-      ? (this.map.open && oldSpeed >= 5 ? 20.5 : accel) * (bird === 'conure' ? 1.45 : 1)
-      : accel
+    const speedingUp =
+      !this.air &&
+      !this.spin &&
+      desired > oldSpeed &&
+      Math.abs(turn) < 0.14 &&
+      tx * this.vx + tz * this.vz >= oldSpeed * desired * 0.99
+    const drive =
+      speedingUp && limit > CRUISE
+        ? (this.map.open && oldSpeed >= 5 ? 20.5 : accel) * (bird === 'conure' ? 1.45 : 1)
+        : accel
     const effort = ice && !this.spin && !this.air ? (mag ? 14 : food === 'cheese' ? 17 : 9) : drive
     const rate = Math.min(1, (dt * effort) / Math.max(0.01, Math.hypot(tx - this.vx, tz - this.vz)))
     this.vx += (tx - this.vx) * rate

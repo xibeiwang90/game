@@ -30,9 +30,11 @@ async function request(path, body) {
       keepalive: path === 'save' && new TextEncoder().encode(payload).length < 64000,
     })
     // A static copy or a different app at /api/me is still a guest game.
-    if (account.website &&
-        (res.headers.get('X-Parrot-Service') !== 'macaw-seed-run/accounts-v1' ||
-         res.headers.get('X-Parrot-Origin') !== location.origin)) {
+    if (
+      account.website &&
+      (res.headers.get('X-Parrot-Service') !== 'macaw-seed-run/accounts-v1' ||
+        res.headers.get('X-Parrot-Origin') !== location.origin)
+    ) {
       if (path === 'me') return null
       throw new Error('Unknown account service')
     }
@@ -41,7 +43,9 @@ async function request(path, body) {
     return reply
   } catch (error) {
     if (error.status) throw error
-    throw new Error(account.website ? '本站档案服务暂时不可用，请稍后重试。' : '未连接到本机档案服务，请检查启动窗口。')
+    throw new Error(
+      account.website ? '本站档案服务暂时不可用，请稍后重试。' : '未连接到本机档案服务，请检查启动窗口。',
+    )
   } finally {
     clearTimeout(stop)
   }
