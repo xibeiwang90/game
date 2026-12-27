@@ -121,14 +121,14 @@ for (const [name, map] of [
   })
 }
 
-test('other worlds keep their original obstruction sizes', () => {
+test('other worlds leave room for a 2.77 m tucked rider and keep their original log size', () => {
   const common = createProps()
   const pos = common.gate().children[0].geometry.attributes.position
   let bottom = Infinity
   for (let i = 0; i < pos.count; i++) {
     if (Math.abs(pos.getZ(i)) < 0.8) bottom = Math.min(bottom, pos.getY(i))
   }
-  assert.ok(Math.abs(bottom - 2.6) < 0.001)
+  assert.ok(Math.abs(bottom - 2.9) < 0.001)
   assert.ok(Math.abs(common.log().children[0].geometry.boundingBox.max.y - 1.25) < 0.01)
   assert.deepEqual(forestLimbs({ obstacles: [{ kind: 'finish' }] }), [])
 })

@@ -1,5 +1,6 @@
 // Free flight runs at the same simulation rate as the seed, independently of rendering.
 // The origin stays at the bottom of the mounted character. The bird's breast is 2.29 m higher.
+import { barrierAt } from './barriers.js'
 import { crashCheck } from './timber-collision.js'
 
 const clamp = (x, min, max) => Math.min(max, Math.max(min, x))
@@ -89,17 +90,9 @@ function ceilingOfProp(r, x, z) {
   for (const b of r.boxes)
     if (Math.abs(x - b.x) < b.w / 2 + 0.54 && Math.abs(z - b.z) < b.d / 2 + 0.54)
       h = Math.max(h, (b.y ?? 0) + (b.h ?? 100))
-  for (const o of r.map.obstacles) {
-    if (o.forest || Math.abs(x - o.x) > 5 || Math.abs(z - o.z) > 5) continue
-    const dx = x - o.x,
-      dz = z - o.z,
-      side = dx * Math.sin(o.angle) + dz * Math.cos(o.angle)
-    if (
-      Math.abs(dx * Math.cos(o.angle) - dz * Math.sin(o.angle)) < 0.94 &&
-      side > -(o.kind === 'log' ? 1.4 : 1.72) * o.scale - 0.41 &&
-      side < (o.kind === 'log' ? 1.4 : 0.72) * o.scale + 0.41
-    )
-      h = Math.max(h, o.y + (o.kind === 'log' ? 1.32 : 4.48))
+  for (const o of r.barriers) {
+    const hit = barrierAt({ x, z }, o)
+    if (hit) h = Math.max(h, hit.high)
   }
   return h
 }

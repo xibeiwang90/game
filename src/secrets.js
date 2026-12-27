@@ -29,7 +29,7 @@ treasure('forest', 'amber', '翡翠树心', '天空古树', 'fly', '飞过北边
 treasure('snow', 'bell', '驯鹿铃铛', '星铃广场', 'jump', '右侧木屋后面蓄力跳', 140, 16, 2)
 treasure('snow', 'crystal', '极光棱镜', '蓝冰湖', 'fly', '飞过东北冰晶间的雪花窗', 250, 25, -19)
 treasure('snow', 'star', '北辰碎片', '云端钟楼', 'roll', '翻滚穿过南边的冰拱门', 230, -3, 38)
-treasure('island', 'compass', '水手罗盘', '椰风起飞港', 'fly', '飞过灯塔与椰树间的舷窗', 180, 13, -23.5, {
+treasure('island', 'compass', '水手罗盘', '椰风起飞港', 'fly', '飞过灯塔与椰树间的舷窗', 180, 14, -21.9, {
   east: true,
 })
 treasure('island', 'pearl', '月光珍珠', '贝壳王国', 'roll', '翻滚穿过西边的拱门', 190, -22, -6)

@@ -1,8 +1,10 @@
 import { forestLimbs } from './limbs.js'
 import { propAt } from './prop-impact.js'
+import { barrierAt } from './barriers.js'
+import { railSegments } from './rails.js'
 
-// Cull distant groves before the 120 Hz narrow phase. Static geometry is
-// shared across resets, without mutating the trees used by the renderer.
+// Cull distant trees and railings before the 120 Hz narrow phase.
+// Static geometry is shared across resets.
 const indices = new WeakMap()
 const cell = (n) => Math.floor(n / 8)
 const key = (x, z) => x * 65536 + z
@@ -11,9 +13,9 @@ const ease = (n) => unit(n) ** 2 * (3 - 2 * unit(n))
 // The head stays exposed for the first and last frames of a roll.
 export const rollFold = (spin) => ease(Math.min(spin / 0.13, (1 - spin) / 0.13))
 const radius = 0.64
-const reach = radius + 0.37
+const railRadius = 0.68
+const reach = railRadius + 0.37
 export function woodIndex(map) {
-  if (!map.trees) return null
   if (indices.has(map)) return indices.get(map)
   const grid = new Map()
   function insert(o) {
@@ -29,10 +31,16 @@ export function woodIndex(map) {
         grid.get(k).push(o)
       }
   }
-  for (const o of map.trees) insert(o)
-  for (const o of forestLimbs(map)) insert(o)
-  indices.set(map, grid)
-  return grid
+  if (map.trees) {
+    for (const o of map.trees) insert(o)
+    for (const o of forestLimbs(map)) insert(o)
+  }
+  for (const { x1, y1, z1, x2, y2, z2, r, bridge } of railSegments(map)) {
+    insert({ ax: x1, ay: y1, az: z1, bx: x2, by: y2, bz: z2, r, bridge, kind: 'rail' })
+  }
+  const result = grid.size ? grid : null
+  indices.set(map, result)
+  return result
 }
 // Distance between the rider's vertical axis and an arbitrary bough.
 // Project on the horizontal plane first. When the closest point lies
@@ -61,9 +69,18 @@ export function hitWood(grid, x, y, z, height = 3.4, pad = 0) {
   const shapes = grid?.get(key(cell(x), cell(z)))
   if (!shapes) return null
   for (const o of shapes) {
-    if (touches(o, x, z, y + radius, y + height - radius, radius + pad)) return o
+    const body = o.kind === 'rail' ? railRadius : radius
+    if (touches(o, x, z, y + body, y + height - body, body + pad)) return o
   }
   return null
+}
+// Keep the full upright pose clear even if a crash interrupted a roll.
+function occupied(r, x, y, z, gap = 0, height = 3.4) {
+  if (propAt(r, x, y, z, gap)) return true
+  return r.barriers?.some((b) => {
+    const hit = barrierAt({ x, z }, b)
+    return hit && y < hit.high && y + height + gap > hit.low
+  })
 }
 function backtrack(r, ground, ox, oy, oz, kind) {
   const speed = Math.hypot(r.vx, r.vz)
@@ -72,19 +89,22 @@ function backtrack(r, ground, ox, oy, oz, kind) {
   // Step back along the approach. The first choice leaves enough room
   // for a fresh jump or roll. Never place the rider on empty air.
   const angle = Math.atan2(vx, vz)
+  // A failed roll may start underneath a beam. Tumble out in the
+  // folded pose, then stand up only where the full body fits.
+  const folded = r.spin ? 2.77 : 3.4
   for (const distance of [kind === 'trunk' ? 2.65 : 3.34, 1.5, 0.72, 0.28, 4.85]) {
     for (const offset of [0, 0.46, -0.46, 0.94, -0.94, 1.5, -1.5, Math.PI]) {
       const x = ox - distance * Math.sin(angle + offset),
         z = oz - distance * Math.cos(angle + offset)
       const land = ground(x, z, r.map)
       if (!land || Math.abs(land.y - r.lastFloor) > 2.4 || hitWood(r.wood, x, land.y, z, 3.64, 0.16)) continue
-      if (propAt(r, x, land.y, z, 0.12)) continue
+      if (occupied(r, x, land.y, z, 0.12)) continue
       let clear = true
       for (let i = 0.1; i < 1; i += 0.1) {
         const px = ox + (x - ox) * i,
           pz = oz + (z - oz) * i,
           py = retreatHeight(oy, land.y, i)
-        if (hitWood(r.wood, px, py, pz) || propAt(r, px, py, pz)) {
+        if (hitWood(r.wood, px, py, pz, folded) || occupied(r, px, py, pz, 0, folded)) {
           clear = false
           break
         }
@@ -92,7 +112,7 @@ function backtrack(r, ground, ox, oy, oz, kind) {
       if (clear) return { x, y: land.y, z }
     }
   }
-  return r.lastSafe && !propAt(r, r.lastSafe.x, r.lastSafe.y, r.lastSafe.z) ? r.lastSafe : r.checkpoint
+  return r.lastSafe && !occupied(r, r.lastSafe.x, r.lastSafe.y, r.lastSafe.z) ? r.lastSafe : r.checkpoint
 }
 
 // Recoil past the tabletop or roof edge before falling to floor level.
@@ -123,6 +143,82 @@ export function startCrash(r, ground, ox, oy, oz, kind) {
   return true
 }
 
+// A brush along a railing should keep the rider going down the bridge.
+// Remove inward velocity only. During remount grace this also stops a
+// second head-on impact, without ever switching off the collision shape.
+function slideRail(r, ground, o, ox, oy, oz) {
+  if (r.air || r.flight || r.wing || !r.land || Math.abs(r.y - oy) > 0.12) return false
+  const dx = o.bx - o.ax,
+    dz = o.bz - o.az
+  const t = unit(((ox - o.ax) * dx + (oz - o.az) * dz) / (dx * dx + dz * dz || 1))
+  const x = ox - o.ax - t * dx,
+    z = oz - o.az - t * dz
+  const d = Math.hypot(x, z)
+  if (d < 0.01 || Math.hypot(r.x - ox, r.z - oz) > 0.16) return false
+  let nx = x / d,
+    nz = z / d
+  let clearance = 0
+  // A continuous rail has many curved segments and wider knots at the
+  // posts. Follow the deck edge through those seams. A standalone pole
+  // or a post approached from the end keeps its radial normal.
+  const b = o.bridge
+  if (b && r.land.bridge === b) {
+    const u = b.z2 - b.z1,
+      v = b.x1 - b.x2
+    const length = Math.hypot(u, v)
+    const gap = (x * u + z * v) / length
+    if (Math.abs(gap) > 0.48) {
+      nx = (Math.sign(gap) * u) / length
+      nz = (Math.sign(gap) * v) / length
+      clearance = Math.max(0, railRadius + o.r - Math.abs(gap))
+    }
+  }
+  const into = -(r.vx * nx + r.vz * nz)
+  if (!r.impactGrace && into > 2 && into > 0.36 * r.speed) return false
+  if (hitWood(r.wood, ox, oy, oz)) return false
+  const travel = Math.max(0, (ox - r.x) * nx + (oz - r.z) * nz)
+  const at = (push) => ({ x: r.x + nx * push, z: r.z + nz * push })
+  let p = at(travel)
+  // Nudge off a bulging post only if it blocks the tangent. On a low
+  // rope, a full radius of separation would cause a visible bounce.
+  if (clearance && hitWood(r.wood, p.x, r.y, p.z)) p = at(travel + clearance + 0.002)
+  else if (r.impactGrace && travel > 0.01) {
+    // Stop next to the surface, so a held key cannot accelerate across
+    // the gap left by the final sprint tick when protection expires.
+    let near = 0,
+      far = travel
+    for (let i = 0; i < 5; i++) {
+      const mid = (near + far) / 2
+      const q = at(mid)
+      if (hitWood(r.wood, q.x, r.y, q.z)) near = mid
+      else far = mid
+    }
+    p = at(far)
+  }
+  const land = ground(p.x, p.z, r.map)
+  // A second post, wall or gate can block the slide at a corner.
+  if (
+    land &&
+    Math.abs(land.y - oy) < 0.12 &&
+    !hitWood(r.wood, p.x, land.y, p.z) &&
+    !occupied(r, p.x, land.y, p.z)
+  ) {
+    r.x = p.x
+    r.z = p.z
+    r.land = land
+    r.vx += nx * Math.max(0, into)
+    r.vz += nz * Math.max(0, into)
+  } else {
+    r.x = ox
+    r.z = oz
+    r.land = ground(ox, oz, r.map)
+    r.vx = r.vz = 0
+  }
+  r.y = r.lastFloor = r.land?.y ?? oy
+  r.speed = Math.hypot(r.vx, r.vz)
+  return true
+}
+
 export function crashCheck(r, ground, ox, oy, oz) {
   if (!r.wood) return false
   const height = 3.4 - 0.63 * rollFold(r.spin)
@@ -133,6 +229,7 @@ export function crashCheck(r, ground, ox, oy, oz) {
     const t = j / n
     const contact = hitWood(r.wood, ox + (r.x - ox) * t, oy + (r.y - oy) * t, oz + (r.z - oz) * t, height)
     if (!contact) continue
+    if (contact.kind === 'rail' && slideRail(r, ground, contact, ox, oy, oz)) return false
     return startCrash(r, ground, ox, oy, oz, contact.kind || 'trunk')
   }
   if (

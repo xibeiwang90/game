@@ -2,6 +2,7 @@ import { chartSky, skyStops, resumeSky } from './sky-ui.js'
 import { treasureStats } from './score.js'
 import { pointAtRing } from './soar.js'
 import { timberLead } from './limbs.js'
+import { doorLead } from './barriers.js'
 import { storage } from './profile.js'
 import { ground, dist } from './course.js'
 import { foes, goalLine, paces, regions } from './waves.js'
@@ -297,12 +298,13 @@ export function travelUI({ game: r, world, mode, setMode, bind, input, refresh }
     const d = dist(q.aim, r),
       k = q.goal.kind,
       active = q.action
-    const timber = r.wood && (k === 'duck' || k === 'jump')
-    const gap = timber ? Math.max(0, d - timberLead) : d
+    const roll = k === 'duck' || k === 'wind'
+    const timber = r.map.trees && (roll || k === 'jump')
+    const gap = Math.max(0, d - (timber ? timberLead : roll ? doorLead : 0))
     const cue =
-      timber &&
+      (timber || roll) &&
       gap <= Math.max(2.9, Math.min(r.speed * (k === 'jump' ? 0.43 : 0.47), 5.5)) &&
-      !(k === 'duck' ? r.spin : r.air)
+      !(roll ? r.spin : r.air)
     const title = timber
       ? k === 'duck'
         ? '翻滚过低枝'
@@ -322,7 +324,7 @@ export function travelUI({ game: r, world, mode, setMode, bind, input, refresh }
     $('navigate').querySelector('span').textContent = cue
       ? (touch ? '现在' : '现在按 ' + moves[k] + ' ') + title
       : prompt + '　' + Math.round(gap) + '\u00a0m'
-    $('navigate').classList.toggle('now', timber ? cue : d < 7 && k !== 'path')
+    $('navigate').classList.toggle('now', timber || roll ? cue : d < 7 && k !== 'path')
     $('atlasOpen').textContent =
       (q.carry || w.campaign.reward + ' ' + q.delivered + '/' + w.metrics.total) +
       '　' +

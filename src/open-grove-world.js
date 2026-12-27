@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { borders, atmosphere } from './open-grove-air.js'
+import { groveLayout, grovePost } from './open-rails.js'
 import { Batch, V, random, materials, star, tube, coin, firCone, round } from './alpine-shapes.js'
 import { catalog } from './alpine-models.js'
 import { Brush, mushroom, oldOak } from './forest-woodland.js'
@@ -406,7 +407,7 @@ function crag(g, snow, rng) {
   return b.mesh('Layered cliffs')
 }
 
-function crossing(e, snow, mats) {
+export function crossing(e, snow, mats) {
   const { x1, y1, z1, x2, y2, z2, width: w, ux, uz, wide } = e
   const p = new Batch(),
     l = hypot(x2 - x1, z2 - z1),
@@ -458,9 +459,9 @@ function crossing(e, snow, mats) {
       0.45,
       w,
     )
-    const z = side * (w * 0.5 - 0.34)
+    const { count, edge } = groveLayout(l, w)
+    const z = side * edge
     if (!wide) strip(snow ? 0xb72f3c : 0x71361c, 0.095, z, 0.26, 0.64)
-    const count = Math.ceil(l / 10)
     for (let j = 0; j < count; j++) {
       const t = (j + 0.5) / count - 0.5,
         x = t * l,
@@ -485,9 +486,9 @@ function crossing(e, snow, mats) {
           0.52,
         )
       }
-      p.put(tube, wood, x, y + 0.39, z, 0.23, 1.55, 0.23)
+      p.put(tube, wood, x, y + 0.39, z, grovePost.shaft, 1.55, grovePost.shaft)
       p.put(tube, snow ? 0xffc93a : 0xffd97d, x, y + 1.09, z, 0.274, 0.24, 0.274)
-      p.dot(snow ? 0xffffff : 0xffb335, x, y + 1.35, z, 0.29)
+      p.dot(snow ? 0xffffff : 0xffb335, x, y + grovePost.tip, z, grovePost.crown)
     }
   }
   const m = p.mesh(mats.paint)

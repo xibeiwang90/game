@@ -139,6 +139,7 @@ for (const g of [west, east, hub, goal]) {
 }
 
 export const forestMap = {
+  bridgeStyle: 'brook',
   islands,
   paths,
   bridges,

@@ -1,3 +1,5 @@
+import { throughDoor } from './barriers.js'
+
 // Long routes keep navigation points separate from compulsory interactions.
 // Players can cut corners and choose side paths without losing a quest.
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
@@ -281,9 +283,11 @@ export class Expedition {
     }
     if (d > 4.65 || (!r.wing && Math.abs(r.y - p.y) > 6.25)) return
     if (k === 'jump' && (!r.air || r.y - p.y < 0.47 || (r.wing && d > 1.65))) return
-    if ((k === 'duck' || k === 'wind') && !r.spin) return
+    if (k === 'duck' || k === 'wind') {
+      if (!r.spin || r.air || (r.map.trees ? d > 1.23 : !throughDoor(r, this.next))) return
+    }
     if (k === 'slalom' && d > 3.45) return
-    if (r.wood && (k === 'jump' || k === 'duck') && d > 1.23) return
+    if (r.map.trees && k === 'jump' && d > 1.23) return
     this.advance()
   }
 }

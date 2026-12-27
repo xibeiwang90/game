@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { clearance } from './barriers.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -98,22 +99,23 @@ function locomotive() {
 }
 function hurdle() {
   const { box, ball, model } = workshop()
+  const beam = clearance + 0.372
   for (const [i, col] of [teal, gold, red, teal].entries()) {
-    const y = 0.36 + 0.71 * i
-    box(col, 0, y, -1.55, 0.91, 0.714, 0.555, 0.085)
+    const y = (beam / 4) * (i + 0.5)
+    box(col, 0, y, -1.55, 0.91, beam / 4, 0.555, 0.085)
     for (const side of [-1, 1]) {
       box(ivory, side * 0.454, y, -1.55, 0.032, 0.54, 0.427)
       box(col, side * 0.48, y, -1.55, 0.04, 0.44, 0.343)
       ball(ivory, side * 0.512, y, -1.55, 0.032, 0.15, 0.104)
     }
   }
-  box(0xf2a04d, 0, 2.795, -0.44, 0.65, 0.52, 2.785, 0.084)
+  box(0xf2a04d, 0, beam, -0.44, 0.65, 0.52, 2.785, 0.084)
   for (const s of [-1, 1]) {
     for (let j = 0; j < 8; j++) {
       box(
         [red, teal, 0x629bde][j % 3],
         0.331 * s,
-        2.799,
+        beam,
         -1.642 + 0.34 * j,
         0.02,
         0.53,
@@ -125,8 +127,8 @@ function hurdle() {
       )
     }
   }
-  for (let j = 0; j < 6; j++) ball([gold, red, teal][j % 3], 0, 3.13, -1.49 + 0.43 * j, 0.21, 0.236, 0.16)
-  ball(gold, 0, 2.793, 0.968, 0.384, 0.372, 0.165)
+  for (let j = 0; j < 6; j++) ball([gold, red, teal][j % 3], 0, beam + 0.335, -1.49 + 0.43 * j, 0.21, 0.236, 0.16)
+  ball(gold, 0, beam, 0.968, 0.384, 0.372, 0.165)
   return model()
 }
 export function themedProps(id, props) {

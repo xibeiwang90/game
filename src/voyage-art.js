@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { flagPost } from './open-rails.js'
 
 const { sin, cos, PI, hypot } = Math
 const tau = 2 * PI,
@@ -488,13 +489,13 @@ export function paintProp(key, k, mat) {
         )
       break
     case 'festoon':
-      for (const x of [-5.7, 5.7]) {
-        m.bar(teak, 0.17, x, 0, 0, x, 7.4, 0)
-        m.cone(jade, x, 0.11, 0, 0.38, 0.3, 1.42)
+      for (const x of [-flagPost.spacing, flagPost.spacing]) {
+        m.bar(teak, flagPost.shaft, x, 0, 0, x, 7.4, 0)
+        m.cone(jade, x, 0.11, 0, flagPost.foot, 0.3, 1.42)
         m.cone(sun, x, 1.53, 0, 0.33, 0.33, 0.15)
-        m.ball(sun, x, 7.47, 0, 0.29, 0.33, 0.29)
+        m.ball(sun, x, flagPost.tip, 0, 0.29, flagPost.crown, 0.29)
       }
-      pennants(m, -5.7, 7.22, 5.7, 7.22, 0, 14)
+      pennants(m, -flagPost.spacing, 7.22, flagPost.spacing, 7.22, 0, 14)
       break
     case 'cloud':
       for (let i = 0; i < 12; i++) {

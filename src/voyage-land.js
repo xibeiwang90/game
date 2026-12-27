@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { Craft } from './voyage-art.js'
 import { tide } from './voyage-ocean.js'
+import { reefLayout, reefPost } from './open-rails.js'
 
 const { cos, sin, PI, abs, min, max, hypot } = Math
 const tau = 2 * PI
@@ -264,7 +265,7 @@ export function roadMesh(b, mat, id) {
     }
   }
   if (raised) {
-    const count = Math.ceil(l / (plate ? 0.85 : 2.76))
+    const { count, edge, hasPost } = reefLayout(l, b.width, plate)
     const pitch = Math.atan(slope)
     for (let i = 0; i < count; i++) {
       const d = (l * (i + 0.5)) / count,
@@ -295,10 +296,10 @@ export function roadMesh(b, mat, id) {
           0,
           pitch,
         )
-        if (!plate || i % 5 === 2) {
-          m.cone(0x753f2d, side * (w - 0.16), y, -d, 0.188, 0.17, 1.2)
-          m.cone(i % 2 ? 0x05b9ae : 0xff6e3e, side * (w - 0.16), y + 0.8, -d, 0.19, 0.19, 0.27)
-          m.ball(0xffcb62, side * (w - 0.16), y + 1.22, -d, 0.213, 0.16, 0.213)
+        if (hasPost(i)) {
+          m.cone(0x753f2d, side * edge, y, -d, reefPost.shaft, 0.17, 1.2)
+          m.cone(i % 2 ? 0x05b9ae : 0xff6e3e, side * edge, y + 0.8, -d, 0.19, 0.19, 0.27)
+          m.ball(0xffcb62, side * edge, y + reefPost.tip, -d, 0.213, reefPost.crown, 0.213)
         }
       }
     }

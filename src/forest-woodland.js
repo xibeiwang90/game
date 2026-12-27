@@ -1,6 +1,7 @@
 import { drawOak, rimForest, forestOcclusion } from './forest-timber.js'
 import * as T from 'three'
 import { random, dataFor, banks, stream } from './forest-ground.js'
+import { brookRails } from './bridge-rails.js'
 
 const { sin, cos, floor, PI, min, hypot, abs } = Math
 const tau = 2 * PI,
@@ -320,11 +321,9 @@ function crossing(scene, bridge) {
           8,
         )
     }
-    for (let n = 0; n < 3; n++)
-      for (let j = 0; j < 6; j++) {
-        const rope = (t) => at((n + t / 6) / 3, x, 0.58 - 0.27 * sin((PI * t) / 6))
-        b.branch(rope(j), rope(j + 1), 0.046, 0.046, 0xe7c177)
-      }
+  }
+  for (const { x1, y1, z1, x2, y2, z2, r } of brookRails(bridge)) {
+    if (x1 !== x2 || z1 !== z2) b.branch(V(x1, y1, z1), V(x2, y2, z2), r, r, 0xe7c177)
   }
   scene.add(b.mesh('Brook crossing', true))
 }

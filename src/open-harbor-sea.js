@@ -3,6 +3,7 @@ import { ocean, tide } from './voyage-ocean.js'
 import { surfaceMaterial, islandMesh, roadMesh, rand } from './voyage-land.js'
 import { Craft, paintProp } from './voyage-art.js'
 import { createGarden } from './garden.js'
+import { reefFlags } from './open-rails.js'
 
 const { sin, cos, hypot } = Math
 // At a distance keep the coastline, trail colours and silhouettes. The near
@@ -112,8 +113,8 @@ export function reef(scene, time, sunset, map) {
         s > 2 || key === 'tower' || key === 'ship' || key === 'volcano' ? 257 : 162,
       )
       if (key === 'volcano') place('steam', 0, x, o.y + s * 28, z, s, 0, 249)
-      if (key === 'tower' || key === 'cabin')
-        place('festoon', 0, x + sin(a) * 5 * s, o.y, z + cos(a) * 5 * s, 1.14, a, 155)
+      const flags = reefFlags(p, o.y)
+      if (flags) place('festoon', 0, ...flags, 155)
       if (hot) continue
       for (let j = 0; j < 3; j++) {
         const dir = a + 1.8 * (j - 1)

@@ -1,10 +1,8 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
-import { existsSync, mkdirSync, realpathSync } from 'node:fs'
-import { homedir } from 'node:os'
-import { isAbsolute, join, relative, resolve } from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
+import { Buffer } from 'node:buffer'
 import { promisify } from 'node:util'
 
+export const serviceId = 'macaw-seed-run/accounts-v1'
 const derive = promisify(scrypt)
 const cost = { N: 2 ** 15, r: 8, p: 3, maxmem: 64 * 1024 * 1024 }
 const ttl = 14 * 24 * 60 * 60
@@ -92,35 +90,8 @@ function authLimiter() {
   }
 }
 
-export function createAccounts(origin) {
-  const localDir = join(homedir(), '.parrot-run')
-  const configured = process.env.PARROT_DATA_DIR
-  const fail = () => {
-    throw new Error('网页版需要单独的 PARROT_DATA_DIR 绝对路径，不能使用本机存档目录')
-  }
-  if (origin && (!configured || !isAbsolute(configured) || !relative(localDir, resolve(configured)))) fail()
-  const directory = configured || localDir
-  mkdirSync(directory, { recursive: true, mode: 0o700 })
-  if (!origin && existsSync(join(directory, 'site-profiles.sqlite')))
-    throw new Error('该 PARROT_DATA_DIR 为网站档案目录，请使用单独的本机目录')
-  if (
-    origin &&
-    (existsSync(join(directory, 'profiles.sqlite')) ||
-      (existsSync(localDir) && !relative(realpathSync(localDir), realpathSync(directory))))
-  )
-    fail()
-  const db = new DatabaseSync(join(directory, origin ? 'site-profiles.sqlite' : 'profiles.sqlite'))
-  if (origin) {
-    // Prevent a misconfigured second site from opening a different site's accounts.
-    db.exec('CREATE TABLE IF NOT EXISTS website(id INTEGER PRIMARY KEY, origin TEXT NOT NULL) STRICT')
-    db.prepare('INSERT OR IGNORE INTO website(id, origin) VALUES(1, ?)').run(origin)
-    if (db.prepare('SELECT origin FROM website WHERE id = 1').get().origin !== origin) {
-      db.close()
-      throw new Error('PARROT_DATA_DIR 已绑定另一个站点，请检查 PARROT_PUBLIC_ORIGIN')
-    }
-  }
+export function createAccounts(origin, db, transaction) {
   db.exec(`
-    PRAGMA busy_timeout = 3000;
     CREATE TABLE IF NOT EXISTS players (
       id INTEGER PRIMARY KEY,
       name TEXT NOT NULL,
@@ -136,6 +107,7 @@ export function createAccounts(origin) {
       tag TEXT NOT NULL,
       expires INTEGER NOT NULL
     ) STRICT;
+    CREATE INDEX IF NOT EXISTS session_expiry ON sessions(expires);
   `)
   const player = db.prepare('SELECT id, salt, verifier FROM players WHERE name_key = ?')
   const insert = db.prepare(`INSERT INTO players(name, name_key, salt, verifier)
@@ -225,21 +197,16 @@ export function createAccounts(origin) {
         throw new ApiError(401, '账号名或密码不正确')
       const token = randomBytes(32).toString('base64url')
       const next = hash(token)
-      db.exec('BEGIN IMMEDIATE')
-      try {
+      transaction(() => {
         const row = register ? insert.get(name, key, salt, verifier) : found
         if (!row) throw new ApiError(409, '这个账号名已被使用')
         const now = Date.now()
         revoke.run(digest, now)
         issue.run(next, row.id, randomBytes(16).toString('hex'), now + ttl * 1000)
-        db.exec('COMMIT')
-      } catch (error) {
-        db.exec('ROLLBACK')
-        throw error
-      }
+      })
       setCookie(token, ttl)
       return current(next)
     })
   }
-  return { handle, close: () => db.close() }
+  return handle
 }

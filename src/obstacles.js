@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { forestWood } from './limbs.js'
+import { clearance } from './barriers.js'
 
 // Each prop is painted directly on its vertices. Copies share one geometry
 // and a single material, including the grain, leaves and fabric.
@@ -269,9 +270,10 @@ function sculpt(kind, forestScale) {
     // Build the suspended branch as its own range so the visual clearance
     // matches the game rule, regardless of relief on the wood and wraps.
     const anchor = vertices.length
+    let lift = 0
     const branch = timber
       ? curve(timber.gate)
-      : (t) => V(0.47 * (1 - t) ** 3 - 0.074 * sin(t * 4.3), 2.94 + 0.065 * cos(6.5 * t), -1.86 + 2.54 * t)
+      : (t) => V(0.47 * (1 - t) ** 3 - 0.074 * sin(t * 4.3), 2.94 + lift + 0.065 * cos(6.5 * t), -1.86 + 2.54 * t)
     const radius = timber?.gate.radius ?? ((t) => 0.326 - 0.056 * t + 0.013 * cos(6 * t))
     wood(branch, radius, 17, 13)
     band(branch, radius, 0.306, 0.48, 5)
@@ -280,9 +282,10 @@ function sculpt(kind, forestScale) {
     if (!timber) {
       let bottom = Infinity
       for (let i = anchor + 1; i < vertices.length; i += 3) bottom = Math.min(bottom, vertices[i])
-      for (let i = anchor + 1; i < vertices.length; i += 3) vertices[i] += 2.6 - bottom
+      lift = clearance - bottom
+      for (let i = anchor + 1; i < vertices.length; i += 3) vertices[i] += lift
     }
-    const foliage = (x, y, z) => (timber ? V(x, y + 0.24, z * forestScale) : V(x, y, z))
+    const foliage = (x, y, z) => (timber ? V(x, y + 0.24, z * forestScale) : V(x, y + lift, z))
     // A broad canopy stays behind the route, leaving the tunnel open.
     for (const [x, y, z, r, a] of [
       [0.36, 3.78, -1.63, 1.17, -0.31],

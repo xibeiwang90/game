@@ -1,4 +1,5 @@
-import { woodIndex, hitWood, crashCheck, startCrash, settle } from './timber-collision.js'
+import { woodIndex, hitWood, crashCheck, startCrash, settle, rollFold } from './timber-collision.js'
+import { barriersOf, posts, obstacleDistance, resolveBars } from './barriers.js'
 import { resolveProps } from './prop-impact.js'
 import { fly, toggleWings, visitRing } from './soar.js'
 import { Ride } from './evasion.js'
@@ -64,36 +65,13 @@ export function nearPad(pos) {
   }
   return best
 }
-const gateCenter = (o) => ({
-  x: o.x - Math.sin(o.angle) * 1.56 * o.scale,
-  z: o.z - Math.cos(o.angle) * 1.56 * o.scale,
-})
-function mapSolids({ palms, obstacles, exit, solids = [], open, race, route }) {
-  // A time trial finishes at an arbitrary waypoint. Match the rotated
-  // portal in view.js so its posts never sit in the approaching lane.
-  const p = race && route.at(-2)
-  const yaw = p ? Math.atan2(p.x - exit.x, p.z - exit.z) : 0
+export { obstacleDistance }
+function mapSolids({ palms, solids = [] }, barriers) {
   return [
     ...solids.filter((o) => !o.tree),
     ...palms.filter((o) => !o.tree).map((p) => ({ ...p, r: 0.35 * p.s + 0.53 })),
-    ...obstacles
-      .filter((o) => o.kind === 'gate' && !o.forest)
-      .map((o) => ({ ...gateCenter(o), r: 1.02, y: o.y, h: 4.45 })),
-    ...(open ? [] : [-4.25, 4.25]).map((x) => ({
-      x: exit.x + x * Math.cos(yaw),
-      z: exit.z - x * Math.sin(yaw),
-      r: 1.52,
-    })),
+    ...barriers.flatMap(posts),
   ]
-}
-export function obstacleDistance(pos, o) {
-  const dx = pos.x - o.x,
-    dz = pos.z - o.z
-  const side = dx * Math.sin(o.angle) + dz * Math.cos(o.angle)
-  const along = dx * Math.cos(o.angle) - dz * Math.sin(o.angle)
-  const low = o.kind === 'log' ? -1.4 : -1.72,
-    high = o.kind === 'log' ? 1.4 : 0.72
-  return { along, side, over: side > low * o.scale - 0.41 && side < high * o.scale + 0.41 }
 }
 function approach(v, target, maxChange) {
   return v + clamp(target - v, -maxChange, maxChange)
@@ -113,7 +91,8 @@ export class Run {
     this.foundSecrets = new Set()
     this.focus = 0
     this.pads = padsOf(map)
-    this.solids = mapSolids(map)
+    this.barriers = barriersOf(map)
+    this.solids = mapSolids(map, this.barriers)
     this.wood = woodIndex(map)
     this.crash = this.lastSafe = null
     this.impactGrace = 0
@@ -417,33 +396,10 @@ export class Run {
     }
   }
   collide(dt, ox, oy, oz) {
-    const { obstacles } = this.map
     this.blocked = null
     const bottom = this.air && !this.wing ? Math.min(this.y, this.y + (this.vy - dt * GRAVITY) * dt) : this.y
-    const impact = resolveProps(this, bottom)
+    const impact = resolveProps(this, bottom) || resolveBars(this, bottom, 3.4 - 0.63 * rollFold(this.spin))
     if (impact) return startCrash(this, ground, ox, oy, oz, impact)
-    for (const o of obstacles) {
-      if (o.forest) continue
-      if (Math.abs(o.x - this.x) > 4 || Math.abs(o.z - this.z) > 4) continue
-      const { along, over } = obstacleDistance(this, o)
-      if (!over || Math.abs(along) >= 0.94) continue
-      if (o.kind === 'log' && this.y > o.y + 0.88) continue
-      if (o.kind === 'gate' && (this.spin || ((this.wing || this.map.open) && this.y >= o.y + 4.48))) continue
-      const c = Math.cos(o.angle),
-        s = -Math.sin(o.angle)
-      const sign = along > 0 ? 1 : -1
-      const v = this.vx * c + this.vz * s
-      if (this.map.open && !this.impactGrace && sign * v < -5)
-        return startCrash(this, ground, ox, oy, oz, 'solid')
-      const push = sign * 0.94 - along
-      this.x += c * push
-      this.z += s * push
-      if (sign * v < 0) {
-        this.vx -= v * c
-        this.vz -= v * s
-      }
-      this.blocked = o.kind
-    }
   }
   tick(dt, input = {}) {
     if (this.done) return
@@ -607,8 +563,8 @@ export class Run {
       this.lastFloor = land.y
     }
     if (crashCheck(this, ground, ox, oy, oz)) return
-    if (!this.air && land) {
-      this.save(land)
+    if (!this.air && this.land) {
+      this.save(this.land)
       if (!this.spin && this.pending > 0) this.press('jump')
     }
     if (this.ride) {

@@ -6,7 +6,7 @@
 
 ## 寻宝和撞击
 
-[客厅实机演示 · 拿到 120 分再撞上茶几](art/treasure-run.mp4) · [寻宝线索](art/treasure-clues.jpg) · [注册界面](art/player-register.jpg)
+[海岛实机演示 · 撞栏、起身再翻滚过低枝](art/railings.mp4) · [客厅实机演示 · 拿到 120 分再撞上茶几](art/treasure-run.mp4) · [寻宝线索](art/treasure-clues.jpg) · [注册界面](art/player-register.jpg)
 
 在「飞行大地图」点击左上角的紫宝石，或按 **T** 打开「寻宝线索」。按 **M** 可以在空域图里查看各区域。靠近宝藏后，留意紫色地印、星窗和短距离提示。
 
@@ -197,6 +197,8 @@
 
 ## 先试试转弯
 
+桥边的绳栏、木桩和冰场挡板会挡住坐骑。贴边轻擦可以顺势滑过，直冲撞上会摔倒并退回安全位置。矮栏可以提前跳起越过，桥外没有落脚点时要留意落水。遇到悬在头顶的低杆，靠近时按 **J** 翻滚。
+
 按住 **W** 前进，交替轻按 **A、D**。鹦鹉会侧身张翼，脚下的坐骑也会随转向改变滚动方向。松开移动键让它滑停，再按 **S** 往回走。站在岔路口时，可以先拖动鼠标让镜头对准想去的门或桥，再按 **W** 直走。
 
 | 动作 | 键盘和鼠标 |
@@ -229,7 +231,7 @@
 - `model/parrot.blend` 含骨架和 Idle、Run、Fly、Duck 四段动作。`model/seed.blend` 是麻籽，`model/showcase.blend` 是换籽的摄影棚场景。角色脚底为原点，面向正 X，游戏中 Y 轴向上。
 - `src/worlds.js` 管理场景与存档。`home.js`、`forest.js`、`snow.js`、`map.js` 分别定义住宅、森林、雪村、海岛。`themes.js` 构建各场景的终点和住宅中的玩具障碍。`src/course.js` 用每秒 120 步模拟移动、加减速、碰撞、跳跃、换籽和复活。
 - `src/ranges.js` 和 `src/open-*.js` 定义新的自由探索区域。`src/soar.js` 负责起飞、升降、着陆和穿环，`src/sky-art.js` 绘制风环与尾流，`src/sky-ui.js` 管理导航和存档。新鸟的羽饰、冠羽和喙见 `src/flight-feathers.js`。
-- `src/chase.js` 管理转弯跟拍、拖动和对准。`src/timber-collision.js` 按位置筛选附近树木，检查角色运动轨迹并处理摔落。`src/limbs.js` 为倒木和低枝的模型与碰撞共用尺寸。
+- `src/chase.js` 管理转弯跟拍、拖动和对准。`src/timber-collision.js` 按位置筛选附近树木与护栏，检查角色运动轨迹并处理摔落。`src/rails.js` 汇集各地图的护栏形状，`src/barriers.js` 处理低杆、倒木和拱门的净空。`src/limbs.js` 为倒木和低枝的模型与碰撞共用尺寸。
 - `src/view.js` 负责 Three.js 跟拍镜头、骨骼动画、麻籽旋转、灯光和特效。`terrain.js`、`bridges.js`、`garden.js`、`landscape.js`、`obstacles.js`、`treasures.js` 构建场景。
 - `src/controls.js`、`src/minimap.js` 和 `src/main.js` 处理输入、地图与游戏流程。`src/game.html` 和 `src/style.css` 控制界面。配乐由 Sound 生成，`src/audio.js` 用 Web Audio 合成短音效。
 

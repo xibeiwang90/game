@@ -1,0 +1,2 @@
+# Keep the deployed page byte-identical to the committed game on Windows.
+/index.html text eol=lf

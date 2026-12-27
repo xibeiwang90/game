@@ -252,10 +252,10 @@ export class Ride {
           return
         const wave = this.waves.find((w) => w.i === q.next)
         if (!wave || q.covered < wave.metres) return
-        const timber = r.wood && ['jump', 'duck'].includes(q.goal.kind)
+        const obstacle = ['duck', 'wind'].includes(q.goal.kind) || (r.map.trees && q.goal.kind === 'jump')
         const warning =
           (this.count < 3 ? 2.05 : 1.72) + (r.options.bird === 'grey' ? 0.45 : 0) + paces[this.pace][2]
-        const clear = timber ? (warning + 0.75) * r.speed + 6 : r.speed * 2.15 + 2
+        const clear = obstacle ? (warning + 0.75) * r.speed + 6 : r.speed * 2.15 + 2
         if (distance(q.goal, r) < Math.max(24, clear)) return
         this.lastPoint = q.next
         this.start(wave.type)

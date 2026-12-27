@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { createGarden } from './garden.js'
+import { timberLayout, postAt, ropeSamples, ropeHeight } from './bridge-rails.js'
 
 const { sin, cos, PI } = Math
 const tau = 2 * PI
@@ -8,13 +9,9 @@ const lumber = [0xd68945, 0xe69e52, 0xe4a35c, 0xf1ac5e, 0xed9b49, 0xf2b76c]
 
 // Bridge coordinates are metres across the deck, height above it, and
 // distance from the first shore. Local -Z points down the route.
-function timberBridge({ x1, z1, y1, x2, z2, y2, width }, id, flowers, paint) {
-  const dx = x2 - x1,
-    dz = z2 - z1,
-    length = Math.hypot(dx, dz),
-    slope = (y2 - y1) / length
-  const half = width / 2,
-    edge = half - 0.23
+function timberBridge(spec, id, flowers, paint) {
+  const { x1, z1, y1, width } = spec
+  const { dx, dz, length, slope, half, edge, bays, span } = timberLayout(spec)
   const pos = [],
     colors = [],
     index = []
@@ -193,10 +190,10 @@ function timberBridge({ x1, z1, y1, x2, z2, y2, width }, id, flowers, paint) {
   }
   function rope(x, d, span) {
     let last
-    const samples = Math.ceil(span / 0.245)
+    const samples = ropeSamples(span)
     for (let i = 0; i <= samples; i++) {
       const t = i / samples,
-        y = 0.535 - 0.298 * 4 * t * (1 - t)
+        y = ropeHeight(t)
       const row = []
       for (let j = 0; j < 9; j++) {
         const a = (tau * j) / 9 + 1.16 * t * span
@@ -263,10 +260,8 @@ function timberBridge({ x1, z1, y1, x2, z2, y2, width }, id, flowers, paint) {
     }
     for (const i of g.index.array) index.push(offset + i)
   }
-  const bays = Math.round((length - 1.58) / 3.64)
-  const span = (length - 1.58) / bays
   for (let j = 0; j <= bays; j++) {
-    const d = 0.79 + j * span
+    const d = postAt(j, span)
     beam(0, d, -0.73, width + 0.14, 0.36, 0.32, 0xb5662b, 0.038)
     for (const s of [-1, 1]) {
       const x = edge * s

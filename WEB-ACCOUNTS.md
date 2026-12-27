@@ -1,6 +1,6 @@
 # 《鹦鹉快跑！》网页账号与存档
 
-双击 `启动冒险.cmd` 即可在同一台电脑上使用多个账号。直接双击 `index.html` 只能以游客身份游玩。若要让朋友们在不同设备上用自己的账号续玩，请按下面的步骤单独部署一个网站。
+打开 [鹦鹉快跑网页版](https://runrunbird.wanglp.org/) 可在不同设备上登录同一账号续玩。双击 `启动冒险.cmd` 使用本机账号，直接双击 `index.html` 则以游客身份游玩。三个入口各自保存进度。
 
 ## 玩家怎样登录
 
@@ -10,7 +10,25 @@
 
 同一账号同时在两台设备游玩时，旧存档会被拒绝写入，请先在一处保存，再在另一处刷新。当前版本没有找回密码功能。网站与本机便携版分别存档，安装包不会自动上传本机玩家的数据。
 
-## 站点管理员怎样启用
+## 更新 Cloudflare 上的网页版
+
+`wrangler.jsonc` 将 Worker `runrunbird` 绑定到 `runrunbird.wanglp.org`。`server/stage-assets.mjs` 只把根目录的 `index.html` 复制到发布目录。`server/worker.mjs` 和本机服务共用账号逻辑，网站数据保存在 `ParrotAccounts` 的 SQLite Durable Object 中。对象以完整的 HTTPS 站点地址命名。更改站点地址、Worker 名称或数据库绑定前，请先规划存档迁移。
+
+当前使用 Wrangler 直接发布。更新 GitHub 仓库不会触发部署。修改游戏源码后先运行 `npm run build` 更新 `index.html`，只更新账号服务时可跳过构建。在项目根目录运行以下命令，核对登录账号和目标域名后再执行最后一行。
+
+```sh
+npx wrangler@4.172.1 whoami
+npx wrangler@4.172.1 deploy --dry-run
+npx wrangler@4.172.1 deploy
+```
+
+要在本机验证 Worker，先启动本地服务，再在另一个终端运行 `node --test tests/cloudflare.mjs`。测试使用独立的本地数据库，不会写入线上账号。
+
+```sh
+npx wrangler@4.172.1 dev --local --ip 127.0.0.1 --port 8787 --infer-origin-from-routes=false --var PARROT_PUBLIC_ORIGIN:http://127.0.0.1:8787
+```
+
+## 在自己的 Node.js 服务器上部署
 
 准备一个专用域名、有效的 HTTPS 证书和一台能运行 Node.js 22.14 或更高版本的主机。将成品 `index.html`、`serve.mjs`、`server/accounts.mjs` 保持原目录结构放到同一项目目录。在该目录运行服务。下面用示例域名，请替换为自己的域名和数据目录。
 

@@ -342,6 +342,7 @@ function onEvent(name, p) {
     input.release()
     if (world.map.region) saveRoute(world, game)
     const impact = {
+      rail: '撞到护栏啦！减速绕行，矮栏可以跳过',
       building: '撞到建筑啦！沿着墙边绕过去',
       furniture: '撞到家具啦！减速绕行或提前跳起',
       solid: '撞上障碍啦！先减速再转弯',

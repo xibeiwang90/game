@@ -1,4 +1,5 @@
 // In world space +X is east and -Z is north.  All heights refer to the top surface.
+export const bridgeStyle = 'timber'
 export const islands = [
   ['start', '椰风湾', 0, 0, 0, 18],
   ['hub', '彩羽广场', 0, -45, 2, 15],

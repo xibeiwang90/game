@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { orbit } from './expedition.js'
+import { doors, routeDoor } from './barriers.js'
 import { makePrize } from './friends.js'
 const { PI, sin, cos, hypot } = Math
 const tau = PI * 2
@@ -124,14 +125,15 @@ export function markers(scene, world, mask) {
       for (const y of [1.02, 1.54]) block(g, 0xffc932, 0.28, y, 0, 0.6, 0.28, 0.32)
       glow(g, 0xffdb19, 0, 2, 0, 6)
     } else if (k === 'wind') {
-      for (const x of [-2.83, 2.83]) {
-        drum(g, 0xea6054, x, 1.7, 0, 0.31, 3.4, 0.31)
+      const { post, radius, beam } = doors.wind
+      for (const x of [-post, post]) {
+        drum(g, 0xea6054, x, 1.7, 0, radius, 3.4, radius)
         ball(g, 0x2ececd, x, 3.29, 0, 0.47, 0.47, 0.47)
       }
-      block(g, 0x168b9e, 0, 3.41, 0, 5.7, 0.44, 0.43)
+      block(g, 0x168b9e, 0, beam, 0, 5.7, 0.44, 0.43)
       const gear = group()
       gear.name = 'gear'
-      gear.position.y = 3.53
+      gear.position.y = doors.wind.gear
       g.add(gear)
       hoop(gear, 0xffb827, 0, 0, 0, 0.73, 0.27)
       for (let j = 0; j < 9; j++) {
@@ -191,8 +193,9 @@ export function markers(scene, world, mask) {
       hoop(g, 0xffb810, 0, 3.46, 0, 2.38, 0.147)
       hoop(g, 0xffed78, 0, 3.46, 0, 2.38, 0.076, false, true)
     } else if (k === 'duck') {
-      for (const x of [-2.86, 2.86]) drum(g, 0x164a68, x, 1.28, 0, 0.16, 2.6, 0.16)
-      for (let j = -4; j <= 4; j++) block(g, j % 2 ? 0xfff0b0 : 0xf86432, j * 0.64, 2.72, 0, 0.66, 0.44, 0.44)
+      const { post, radius, beam } = doors.duck
+      for (const x of [-post, post]) drum(g, 0x164a68, x, beam / 2, 0, radius, beam, radius)
+      for (let j = -4; j <= 4; j++) block(g, j % 2 ? 0xfff0b0 : 0xf86432, j * 0.64, beam, 0, 0.66, 0.44, 0.44)
     } else if (['slalom', 'ice', 'snow'].includes(k)) {
       for (const s of [-1, 1]) flag(g, s * 3.14, k === 'slalom' ? 0xf73e51 : 0x2fb7da)
     }
@@ -220,12 +223,11 @@ export function markers(scene, world, mask) {
     const thing = icon(p.kind),
       follow = points[i + 1]
     const standing = ['post', 'lamp', 'beacon'].includes(p.kind)
-    const dx = follow.x - p.x,
-      dz = follow.z - p.z,
-      face = Math.atan2(-dx, -dz)
+    const door = routeDoor(world.map, i)
+    const face = door?.face ?? Math.atan2(p.x - follow.x, p.z - follow.z)
     thing.rotation.y = face
     const offset = standing ? 2.93 : 0
-    const base = v(p.x + offset * cos(face), p.y, p.z - offset * sin(face))
+    const base = door ? v(door.x, door.y, door.z) : v(p.x + offset * cos(face), p.y, p.z - offset * sin(face))
     thing.position.copy(base)
     const light = group()
     if (standing) glow(light, 0xffdd4e, 0, p.kind === 'beacon' ? 3.51 : 1.59, 0, 8)

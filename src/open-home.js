@@ -68,6 +68,7 @@ for (let i = 0; i < 25; i++) {
   if (i < 20) connect(i, i + 5)
 }
 world.tour(map.islands, 1)
+for (const o of map.obstacles) o.toy = true
 for (const room of map.islands) {
   const start = room.index === 0
   room.walls = []

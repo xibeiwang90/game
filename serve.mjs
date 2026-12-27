@@ -1,11 +1,57 @@
 import { createServer } from 'node:http'
-import { createReadStream } from 'node:fs'
+import { createReadStream, existsSync, mkdirSync, realpathSync } from 'node:fs'
 import { once } from 'node:events'
 import { isIP } from 'node:net'
 import { pathToFileURL } from 'node:url'
-import { ApiError, createAccounts } from './server/accounts.mjs'
+import { homedir } from 'node:os'
+import { isAbsolute, join, relative, resolve } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
+import { ApiError, createAccounts, serviceId } from './server/accounts.mjs'
 
-export const serviceId = 'macaw-seed-run/accounts-v1'
+export { serviceId }
+
+function openAccounts(origin) {
+  const localDir = join(homedir(), '.parrot-run')
+  const configured = process.env.PARROT_DATA_DIR
+  const fail = () => {
+    throw new Error('网页版需要单独的 PARROT_DATA_DIR 绝对路径，不能使用本机存档目录')
+  }
+  if (origin && (!configured || !isAbsolute(configured) || !relative(localDir, resolve(configured)))) fail()
+  const directory = configured || localDir
+  mkdirSync(directory, { recursive: true, mode: 0o700 })
+  if (!origin && existsSync(join(directory, 'site-profiles.sqlite')))
+    throw new Error('该 PARROT_DATA_DIR 为网站档案目录，请使用单独的本机目录')
+  if (
+    origin &&
+    (existsSync(join(directory, 'profiles.sqlite')) ||
+      (existsSync(localDir) && !relative(realpathSync(localDir), realpathSync(directory))))
+  )
+    fail()
+  const db = new DatabaseSync(join(directory, origin ? 'site-profiles.sqlite' : 'profiles.sqlite'))
+  if (origin) {
+    // Prevent a misconfigured second site from opening a different site's accounts.
+    db.exec('CREATE TABLE IF NOT EXISTS website(id INTEGER PRIMARY KEY, origin TEXT NOT NULL) STRICT')
+    db.prepare('INSERT OR IGNORE INTO website(id, origin) VALUES(1, ?)').run(origin)
+    if (db.prepare('SELECT origin FROM website WHERE id = 1').get().origin !== origin) {
+      db.close()
+      throw new Error('PARROT_DATA_DIR 已绑定另一个站点，请检查 PARROT_PUBLIC_ORIGIN')
+    }
+  }
+  db.exec('PRAGMA busy_timeout = 3000')
+  function transaction(fn) {
+    db.exec('BEGIN IMMEDIATE')
+    try {
+      const result = fn()
+      db.exec('COMMIT')
+      return result
+    } catch (error) {
+      db.exec('ROLLBACK')
+      throw error
+    }
+  }
+  return { handle: createAccounts(origin, db, transaction), close: () => db.close() }
+}
+
 function publicSite(value) {
   if (value === undefined) return null
   const url = URL.parse(value)
@@ -26,7 +72,7 @@ function publicSite(value) {
   return url
 }
 const site = publicSite(process.env.PARROT_PUBLIC_ORIGIN)
-const accounts = createAccounts(site?.origin)
+const accounts = openAccounts(site?.origin)
 const server = createServer(async (req, res) => {
   res.setHeader('Cache-Control', 'no-store')
   res.setHeader('X-Content-Type-Options', 'nosniff')

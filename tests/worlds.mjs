@@ -47,7 +47,7 @@ function plan({ map, id }, team = options) {
     action('w')
     let until = 130
     while (!run.done && dist(run, to) > 1.05) {
-      if (run.wood && !run.air && !run.spin)
+      if (map.trees && !run.air && !run.spin)
         for (const timber of map.obstacles) {
           const { along, over } = obstacleDistance(run, timber)
           if (over && Math.abs(along) < 3.4 && along * Math.sin(yaw + timber.angle) < -0.5) {

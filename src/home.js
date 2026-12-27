@@ -44,7 +44,7 @@ const obstacles = [
   { kind: 'gate', x: 31, z: -5, y: 0, angle: half, scale: 1.45 },
   { kind: 'gate', x: 8, z: -28, y: 0, angle: 0, scale: 1.34 },
   { kind: 'log', train: true, x: 0, z: -48.6, y: 0, angle: half, scale: 1.51 },
-]
+].map((o) => ({ ...o, toy: true }))
 const paths = [
   [
     [0, 2.8],

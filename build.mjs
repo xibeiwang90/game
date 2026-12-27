@@ -36,7 +36,8 @@ const game = html
   .replace('__ICON__', await readFile('assets/portrait-bluegold.png', 'base64'))
   .replace('__TITLE__', () => title)
   .replace('/* SCRIPT */', () => js.text.replaceAll('</script', '<\\/script'))
-await writeFile('index.html', game)
+// Mixed line endings in the source templates should not change a release hash.
+await writeFile('index.html', game.replaceAll('\r\n', '\n'))
 console.log(
   'Built offline game · index.html · ' + ((await stat('index.html')).size / 1048576).toFixed(2) + ' MB',
 )

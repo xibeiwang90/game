@@ -102,10 +102,12 @@ for (const [index, [zone, x, z, y, kind, r = 16, spring]] of plan.entries()) {
     lake = { id: 'lake-' + zone, x: (x + end) / 2, y, z, name, r: d / 2, w, d, zone }
     islands.push(lake)
     lakes.push(lake)
-    // Keep skaters on the ice. End walls leave a generous entrance for the piste.
+    // Match rink() from the base to the snow cap. Keep the two entrances clear.
+    const rim = { y: y - 0.07, h: 1.145, impact: 'rail' }
     for (const s of [-1, 1]) {
-      boxes.push({ x: lake.x, z: z + s * (d / 2 - 0.6), w, d: 0.85 })
-      for (const t of [-1, 1]) boxes.push({ x: lake.x + t * (w / 2 - 0.5), z: z + s * 21, w: 0.9, d: 17 })
+      boxes.push({ ...rim, x: lake.x, z: z + s * (d / 2 - 0.59), w, d: 0.92 })
+      for (const t of [-1, 1])
+        boxes.push({ ...rim, x: lake.x + t * (w / 2 - 0.49), z: z + s * 21, w: 0.93, d: 17 })
     }
   }
   if (!lakeZone(zone) || kind === 'ice' || kind === 'snow') islands.push({ x, z, y, name, id, r })
@@ -130,7 +132,7 @@ for (const [index, [zone, x, z, y, kind, r = 16, spring]] of plan.entries()) {
     a.out = ang
     b.in = ang
     runs.push(run)
-    const merge = (l, u, h1, h2, width) => {
+    const merge = (l, u, h1, h2, width, slopeZone) => {
       const p = pos(l),
         q = pos(u)
       bridges.push({
@@ -141,6 +143,7 @@ for (const [index, [zone, x, z, y, kind, r = 16, spring]] of plan.entries()) {
         z2: q.z,
         y2: h2,
         width,
+        slopeZone,
         a: a.id,
         b: id,
         name: a.name,
@@ -164,7 +167,7 @@ for (const [index, [zone, x, z, y, kind, r = 16, spring]] of plan.entries()) {
     } else if (!acrossIce) {
       // The flat aprons fill the crescent between the circular plaza and
       // straight ski slope. They keep the centre line perfectly continuous.
-      merge(from, to, a.y, y, 14)
+      merge(from, to, a.y, y, 14, a.zone)
       merge(from - 2, from + 0.002, a.y, a.y, 14)
       merge(to - 0.002, to + 2, y, y, 14)
       trail(a, start)

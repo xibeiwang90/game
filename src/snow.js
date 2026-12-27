@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { createBridges } from './bridges.js'
+import { timberLayout, postAt } from './bridge-rails.js'
 
 const { sin, cos, PI, hypot } = Math,
   tau = PI * 2
@@ -131,6 +132,7 @@ cabin(east, 18.5, -36.8, 1, 0)
 snowman(hub, -6, -75.4, 0.7)
 snowman(goal, -6, -112, 0.42)
 export const snowMap = {
+  bridgeStyle: 'snow',
   islands,
   paths,
   bridges,
@@ -640,15 +642,13 @@ export function snow(scene, clock, sunset) {
   const crossings = createBridges(group, bridges)
   // Match the snow cover to the same rise as the timber planks.
   for (const [i, m] of crossings.children.entries()) {
-    const b = bridges[i],
-      length = hypot(b.x2 - b.x1, b.z2 - b.z1),
-      slope = (b.y2 - b.y1) / length
-    const caps = new Batch(),
-      bays = Math.round((length - 1.58) / 3.64)
+    const b = bridges[i]
+    const { length, slope, bays, span, edge } = timberLayout(b)
+    const caps = new Batch()
     for (const s of [-1, 1]) {
       for (let j = 0; j <= bays; j++) {
-        const d = 0.79 + (j * (length - 1.58)) / bays
-        caps.put(bead, white, s * (b.width / 2 - 0.23), d * slope + 0.762, -d, 0.24, 0.099, 0.23)
+        const d = postAt(j, span)
+        caps.put(bead, white, s * edge, d * slope + 0.762, -d, 0.24, 0.099, 0.23)
       }
       for (let j = 0; j < length; j++) {
         const d = j + 0.41
