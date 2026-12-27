@@ -1,0 +1,329 @@
+#takeoff,
+#airHelp {
+  pointer-events: auto;
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.42em;
+  padding: 0.46em 0.86em;
+  border-radius: 2em;
+  color: #063952;
+  background: linear-gradient(165deg, #fbfff0, #68efe0 85%);
+  border: 2.5px solid #fffee1;
+  box-shadow:
+    0 0.23em #126277,
+    0 5px 13px #123c523d;
+  font-size: clamp(14px, 2.25vh, 22px);
+  font-weight: 900;
+}
+/* Keep the score and the clue book on the edge of the viewport. */
+#treasureButton {
+  display: none;
+  pointer-events: auto;
+  align-items: center;
+  gap: .35em;
+  color: white;
+  font-size: clamp(13px, 2.15vh, 21px);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  letter-spacing: 0;
+}
+[data-open='true'] #treasureButton {
+  display: flex;
+}
+#treasureButton svg {
+  width: 1.42em;
+  height: 1.38em;
+  filter: drop-shadow(0 2px 1px #37196d9e);
+}
+@media (min-width: 901px) {
+  #treasureButton {
+    position: absolute;
+    left: calc(100% + .65em);
+    padding-inline: .8em;
+    height: var(--round);
+    border-radius: 2em;
+    border: 2px solid #fff4fd;
+    background: linear-gradient(150deg, #633e96ef, #3e226ee6);
+    box-shadow: 0 3px #2b124f66;
+  }
+}
+@media (max-width: 900px) {
+  [data-open='true'] #counter {
+    height: auto;
+    min-width: 6.3em;
+    display: grid;
+    grid-template-columns: auto auto auto;
+    gap: .15em .3em;
+    justify-content: center;
+    border: 2px solid #ffffef;
+    font-size: clamp(12px, 1.8vw, 15px);
+    border-radius: 1.3em;
+    padding: .28em .45em;
+  }
+  #treasureButton {
+    grid-column: 1/-1;
+    background: #62458d;
+    border-radius: 1em;
+    padding-inline: .5em;
+    margin-inline: -.16em;
+    font-size: .92em;
+  }
+  #treasureButton:before {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+}
+#atlasTabs {
+  display: flex;
+  gap: .24em;
+  align-self: center;
+  background: #d7eee8;
+  color: #24636a;
+  border-radius: 1.8em;
+  padding: .25em;
+  font-size: .92em;
+}
+#atlasTabs button {
+  padding: .36em .98em;
+  border-radius: 2em;
+}
+#atlasTabs [aria-pressed='true'] {
+  background: #097a83;
+  color: white;
+  box-shadow: 0 2px #184558;
+}
+#atlasTabs #treasureTab[aria-pressed='true'] {
+  background: #6d499f;
+}
+#clueCards {
+  min-height: 0;
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  grid-auto-rows: minmax(min-content,1fr);
+  gap: .7em;
+  overflow: auto;
+  touch-action: pan-y;
+  text-align: left;
+}
+.clue {
+  color: #583b86;
+  border: 2px solid #ddcbf1;
+  border-radius: 1.2em;
+  background: linear-gradient(145deg, #f7f0ff, #ebdffd);
+  padding: .95em;
+  display: grid;
+  align-content: center;
+  gap: .45em;
+  line-height: 1.45;
+}
+.clue span {
+  font-size: .93em;
+  font-weight: 900;
+}
+.clue b {
+  justify-self: end;
+  background: #fff1b3;
+  color: #8a4609;
+  font-size: .87em;
+  border-radius: 1.5em;
+  padding: .12em .62em;
+  white-space: nowrap;
+}
+#clueCards p {
+  margin: 0;
+  grid-column: span 2;
+  font-size: .94em;
+  line-height: 1.55;
+  color: #1a4658;
+}
+.clue.found {
+  color: #016a57;
+  border-color: #a4e2cc;
+  background: #d9f8e9;
+}
+@media (max-width: 580px) and (orientation: portrait) {
+  #clueCards {
+    grid-template-columns: 1fr;
+    gap: .5em;
+  }
+  .clue {
+    padding: .56em .82em;
+    gap: .15em;
+  }
+}
+@media (max-height: 550px) {
+  [data-open='true'] #atlas article {
+    gap: .38em;
+    height: 94vh;
+  }
+  .clue {
+    padding: .46em .6em;
+    gap: .12em;
+  }
+}
+#takeoff {
+  touch-action: none;
+  right: var(--gap);
+  top: calc(var(--gap) + var(--round) + 11px);
+}
+@media (pointer: coarse) {
+  #hud #takeoff {
+    top: auto;
+  }
+}
+@media (pointer: fine) and (max-width: 720px) {
+  #hud #takeoff {
+    top: calc(var(--gap) + var(--round) + 60px);
+  }
+}
+#takeoff svg {
+  width: 1.42em;
+  height: 1.35em;
+}
+#takeoff kbd {
+  color: white;
+  background: #076071;
+  box-shadow: none;
+}
+#airHelp {
+  pointer-events: none;
+  bottom: var(--gap);
+  left: 50%;
+  translate: -50% 0;
+  background: #073b52ed;
+  color: #fffbdc;
+  white-space: nowrap;
+}
+[data-air='true'] #hud #takeoff {
+  background: linear-gradient(#fff38a, #ffc03d);
+  box-shadow: 0 0.22em #a55b1e;
+}
+#crossWorld {
+  margin-top: 0.5em;
+  color: #046473;
+  background: #ffed9d;
+  border-radius: 3em;
+  padding: 0.44em 0.94em;
+  margin-inline: 0.24em;
+}
+#stops li button {
+  display: flex;
+  gap: 0.52em;
+  align-items: center;
+  color: inherit;
+  font: inherit;
+}
+#stops li button:enabled:hover {
+  color: #058370;
+}
+[data-open='true'] #atlasMap {
+  cursor: crosshair;
+  touch-action: none;
+}
+[data-open='true'] #plumes,
+[data-open='true'] #use {
+  display: none !important;
+}
+[data-open='true'] #quest:before {
+  content: '';
+  display: inline-block;
+  margin-right: 0.46em;
+  vertical-align: -0.06em;
+  width: 0.82em;
+  height: 0.82em;
+  border-radius: 50%;
+  border: 0.22em solid #ffcd2c;
+  box-shadow:
+    0 0 0.11em #ffef92,
+    inset 0 0 0.1em #fda711;
+}
+#home #modes button {
+  padding-inline: 0.5em;
+  letter-spacing: 0.015em;
+}
+#home #modes #open:not([aria-pressed='true']) {
+  color: #7ffff3;
+}
+#hud #takeoff[hidden],
+#hud #airHelp[hidden] {
+  display: none !important;
+}
+[data-open='true'] #hint {
+  top: calc(var(--gap) + var(--round) + 5.4em);
+}
+@media (pointer: coarse) {
+  #takeoff {
+    bottom: calc(max(var(--gap), env(safe-area-inset-bottom)) + clamp(80px, 14vmin, 115px));
+    right: 5vw;
+    font-size: 14px;
+    min-height: 45px;
+  }
+  #takeoff kbd {
+    display: none;
+  }
+  #airHelp {
+    font-size: 12px;
+    bottom: calc(var(--gap) + 1em);
+    padding: 0.4em 0.68em;
+  }
+}
+@media (max-aspect-ratio: 103/100) {
+  #home #modes {
+    font-size: clamp(9px, 2.58vw, 15px);
+  }
+  #home #modes button {
+    padding-inline: 0.32em;
+  }
+  [data-open='true'] #hud #hint {
+    top: auto;
+    bottom: 25%;
+    font-size: 12px;
+  }
+}
+/* Only move the navigation button down on narrow screens with top controls. */
+@media (max-width: 640px) and (min-height: 691px) and (orientation: portrait) {
+  [data-open='true'] #hud #navigate {
+    top: auto;
+    bottom: 19%;
+  }
+}
+@media (max-width: 640px) {
+  #airHelp {
+    top: calc(var(--gap) + var(--round) + 119px);
+    bottom: auto;
+    left: var(--gap);
+    translate: none;
+  }
+  #hud #takeoff {
+    font-size: 12px;
+  }
+}
+@media (max-width: 640px) and (orientation: portrait) {
+  [data-air='true'] #hud #airHelp {
+    bottom: auto;
+  }
+  [data-open='true'] #hud #quest {
+    font-size: 12px;
+  }
+}
+@media (pointer: coarse) and (orientation: landscape) {
+  #hud #takeoff {
+    bottom: calc(var(--gap) + 79px);
+    right: 5vw;
+    min-height: 38px;
+    font-size: 12px;
+  }
+  #hud #airHelp {
+    bottom: var(--gap);
+    top: auto;
+    left: 50%;
+    translate: -50% 0;
+  }
+  [data-air='true'] #hud #message {
+    bottom: calc(var(--gap) + 3.1em);
+  }
+}

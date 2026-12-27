@@ -1,0 +1,27 @@
+{
+  "name": "macaw-seed-run",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "test:sky": "node tests/sky.mjs && node tests/sky.mjs --touch",
+    "test:profiles": "node --test tests/accounts.mjs tests/profiles.mjs",
+    "test:trials": "node tests/trials.mjs",
+    "test:browser": "node tests/browser.mjs && node tests/browser.mjs --touch",
+    "test:dodge": "node tests/dodge-plan.mjs && node tests/dodge.mjs && node tests/dodge-touch.mjs",
+    "test:long": "node tests/routes.mjs --all && node tests/expedition.mjs && node tests/long-touch.mjs",
+    "test:finish": "node tests/finish.mjs",
+    "test:worlds": "node tests/worlds.mjs && node tests/worlds.mjs --touch",
+    "test:adventure": "node tests/worlds.mjs --adventure --matrix && node tests/teams.mjs",
+    "start": "node serve.mjs"
+  },
+  "dependencies": {
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.11",
+    "playwright-core": "1.56.1"
+  }
+}

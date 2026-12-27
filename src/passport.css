@@ -1,0 +1,669 @@
+/* Adventure passport */
+body:not([data-mode='menu']) #passportMenu,
+body:not([data-mode='profile']) #profile,
+body[data-mode='profile'] #tools {
+  display: none;
+}
+#passportMenu {
+  display: flex;
+  align-items: center;
+  gap: calc(0.23 * var(--round));
+}
+#accountOpen {
+  height: var(--round);
+  padding-inline: 1em;
+  border-radius: 4em;
+  border: 2px solid #faffea;
+  background: linear-gradient(#25acaf, #007778);
+  box-shadow:
+    0 0.23em #003e56,
+    inset 0 0.16em #4fe4d1;
+  color: white;
+  font-size: clamp(13px, 2.1vh, 20px);
+  white-space: nowrap;
+  text-shadow: 0 1px #00505c;
+}
+#profileOpen {
+  height: var(--round);
+  background: linear-gradient(#ffffec, #ffe9a8);
+  border: 2px solid #fffef0;
+  border-radius: 4em;
+  padding: 0 0.83em 0 0.2em;
+  box-shadow:
+    0 0.24em #003e56,
+    inset 0 -0.2em #ffc660;
+  gap: 0.44em;
+  font-size: clamp(13px, 2.1vh, 23px);
+}
+#profileOpen img {
+  width: calc(var(--round) * 0.82);
+  height: calc(var(--round) * 0.82);
+  object-fit: contain;
+}
+#profileOpen span {
+  white-space: nowrap;
+  max-width: 7em;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+#miniLevel,
+#rank b {
+  color: white;
+  font-size: 0.84em;
+  padding: 0.17em 0.54em 0.22em;
+  background: #06857f;
+  border-radius: 2em;
+  font-family: Arial, sans-serif;
+}
+#profile {
+  position: absolute;
+  inset: 0;
+  background: #052c42aa;
+  backdrop-filter: blur(6px);
+  overflow: auto;
+  touch-action: pan-y;
+  display: flex;
+  padding: 1.4em 0 2em;
+}
+#profile article {
+  width: min(91vw, 34em);
+  padding: 1.1em 1.34em;
+  margin: auto;
+  font-size: clamp(13px, 2.25vh, 19px);
+  border-radius: 1.9em;
+}
+#profileClose {
+  position: absolute;
+  right: -0.78em;
+  top: -0.73em;
+  font-size: 1.3em;
+  width: 2em;
+  height: 2em;
+}
+#profile header,
+#rank,
+#choosePace,
+#trail,
+#routeSlots button,
+#profile nav {
+  display: flex;
+  align-items: center;
+  gap: 0.65em;
+}
+#profile header {
+  text-align: left;
+  gap: 1em;
+}
+#passportPhoto {
+  width: 4.7em;
+  height: 4.7em;
+  border-radius: 50%;
+  background: linear-gradient(#76e4de, #d8ffdb);
+  border: 3px solid white;
+  box-shadow:
+    0 0.17em #0b7d89,
+    0 0 0 0.14em #3ac3ba;
+}
+#passportPhoto img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 1px #523b1b55);
+}
+#identity {
+  flex: 1;
+  min-width: 0;
+}
+#profileTitle {
+  margin: 0 0 0.2em;
+  font-size: 1.48em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#rank span {
+  font-size: 0.81em;
+  color: #466672;
+}
+#authHint {
+  color: #397076;
+  font-size: 0.88em;
+  overflow-wrap: anywhere;
+}
+#accountActions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.42em;
+}
+#scoreRecap {
+  display: flex;
+  gap: 0.65em;
+  font-size: 0.92em;
+  margin: 0.95em 0 0.6em;
+}
+#scoreRecap > div {
+  flex: 1;
+  border-radius: 1em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.58em;
+  padding: 0.52em 0.25em;
+  background: #ffedb4;
+  color: #84500f;
+  white-space: nowrap;
+}
+#scoreRecap > div:last-child {
+  background: #d4f1e9;
+  color: #006962;
+}
+#scoreRecap strong {
+  font:
+    900 1.26em Arial,
+    sans-serif;
+}
+#profile #profilePages nav {
+  margin-top: 0.52em;
+}
+#xp {
+  height: 0.49em;
+  margin-top: 0.33em;
+  border-radius: 1em;
+  overflow: hidden;
+  background: #cee6dd;
+}
+#xp i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(#ffda42, #ffa824);
+  border-radius: 1em;
+}
+#profile nav {
+  background: #0c5062;
+  border-radius: 3em;
+  margin: 1.02em 0 0.78em;
+  padding: 0.28em;
+  color: white;
+  gap: 0.1em;
+}
+#profile nav button {
+  flex: 1;
+  padding: 0.42em;
+  border-radius: 2em;
+  font-size: 0.97em;
+}
+#profile button[aria-pressed='true'],
+#signIn {
+  background: linear-gradient(#ffed7f, #ffce34);
+  color: #663b06;
+  box-shadow: inset 0 -0.14em #ffac12;
+}
+#signIn,
+#signOut,
+#backProfile,
+#choosePace button,
+#trail button {
+  background-color: #d4f1e9;
+  border-radius: 2em;
+  padding: 0.5em 1em 0.6em;
+  font-size: 0.88em;
+  color: #0b6670;
+}
+#signIn {
+  font-size: 0.98em;
+  box-shadow:
+    inset 0 -0.18em #f9ac12,
+    0 0.15em #bf7615;
+}
+#choosePace,
+#trail {
+  margin: 1em 0 0.63em;
+}
+#choosePace button,
+#trail button {
+  flex: 1;
+  white-space: nowrap;
+  padding-inline: 0.4em;
+}
+#trail button:disabled {
+  background: #e1e3d4;
+  color: #6b7c79;
+  cursor: default;
+}
+#routeSlots {
+  display: grid;
+  gap: 0.52em;
+}
+#routeSlots button {
+  text-align: left;
+  padding: 0.38em 0.76em 0.38em 0.38em;
+  width: 100%;
+  border: 2px solid white;
+  border-radius: 1.03em;
+  background: linear-gradient(110deg, #e6f8f2, #f0f8ee);
+  box-shadow: 0 0.14em #a4cbbe;
+  justify-content: flex-start;
+}
+#routeSlots i,
+#fieldGuide i {
+  background-size: cover;
+  background-position: center;
+  border-radius: 0.66em;
+  display: block;
+}
+#routeSlots i {
+  width: 5em;
+  height: 3.02em;
+}
+#routeSlots span {
+  flex: 1;
+  min-width: 0;
+  font-size: 1.07em;
+}
+#routeSlots small,
+#fieldGuide small {
+  font-size: 0.75em;
+  line-height: 1.45;
+  margin-top: 0.19em;
+}
+#routeSlots small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#routeSlots em {
+  font-size: 0.68em;
+  margin-left: 0.65em;
+  background: #c9e9df;
+  color: #166764;
+  font-style: normal;
+  border-radius: 0.5em;
+  padding: 0.12em 0.49em 0.17em;
+  vertical-align: middle;
+}
+#routeSlots b,
+#trophies {
+  color: #b96a10;
+}
+#routeSlots strong {
+  font-size: 0.91em;
+  background: #058883;
+  color: #fffef4;
+  padding: 0.39em 0.8em 0.47em;
+  border-radius: 2em;
+  box-shadow: 0 0.16em #005864;
+}
+#profile small {
+  font-weight: 700;
+}
+#profileNote {
+  text-align: center;
+  margin: 0.7em 0 0;
+  font-size: 0.82em;
+  color: #156974;
+}
+#loginPage #profileNote,
+#profileNote:empty {
+  display: none;
+}
+#loginForm {
+  display: grid;
+  text-align: left;
+  gap: 0.52em;
+}
+#loginForm > input {
+  outline: none;
+  color: #064459;
+  user-select: text;
+  -webkit-user-select: text;
+  width: 100%;
+  font: inherit;
+  font-weight: 600;
+  border: 2px solid #95bcb5;
+  border-radius: 1em;
+  padding: 0.77em;
+  background: #fffef9;
+}
+#loginForm > input:focus {
+  border-color: #028780;
+  box-shadow: 0 0 0 0.18em #0fd4c436;
+}
+#loginForm .cta {
+  justify-self: center;
+  font-size: 1.32em;
+  margin: 0.46em 0;
+}
+#copyOption {
+  display: flex;
+  align-items: center;
+  font-size: 0.9em;
+  gap: 0.4em;
+  color: #21616b;
+}
+#copyGuest {
+  accent-color: #067e7e;
+  width: 1.25em;
+  height: 1.25em;
+}
+#loginPage small {
+  text-align: center;
+  margin: 0.68em 0;
+}
+#loginPage:not([hidden]) + #profileNote {
+  color: #ab411c;
+}
+#profile button:focus-visible {
+  outline: 3px solid #0ba9bc;
+  outline-offset: 1px;
+}
+#fieldGuide {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.73em;
+  margin: 0.8em 0;
+}
+#fieldGuide div {
+  border-radius: 0.95em;
+  background: #fffcf1;
+  border: 2px solid #fff;
+  box-shadow: 0 0.15em #e4cea0;
+  padding: 0.27em 0.27em 0.51em;
+}
+#fieldGuide i {
+  height: 3.8em;
+  margin-bottom: 0.25em;
+}
+#fieldGuide small {
+  text-align: center;
+  font-size: 0.83em;
+}
+#fieldGuide .seen {
+  color: #008574;
+}
+#storageWarning {
+  position: absolute;
+  bottom: 0.43em;
+  left: 50%;
+  transform: translateX(-50%);
+  color: white;
+  padding: 0.35em 1em;
+  background: #9e361add;
+  font-size: 14px;
+  border-radius: 1em;
+  text-align: center;
+  pointer-events: none;
+}
+@media (max-aspect-ratio: 103/100) {
+  #passportMenu {
+    position: absolute;
+    top: calc(100% + 0.7em);
+    right: 0;
+    font-size: 12px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.66em;
+  }
+  #accountOpen {
+    padding-inline: 0.52em;
+    height: 2.8em;
+    font-size: 12px;
+  }
+  #profileOpen {
+    margin: 0;
+    padding-right: 0.5em;
+    gap: 0.2em;
+    height: auto;
+    font-size: 12px;
+  }
+  #profileOpen img {
+    width: 2.6em;
+    height: 2.6em;
+  }
+  #profileOpen span {
+    max-width: 5em;
+  }
+  #miniLevel {
+    display: none;
+  }
+}
+@media (max-width: 560px) {
+  #profile article {
+    font-size: clamp(12px, 3.54vw, 16px);
+    padding: 1em 0.76em;
+  }
+  #profile header {
+    gap: 0.72em;
+  }
+  #passportPhoto {
+    width: 3.88em;
+    height: 3.88em;
+  }
+  #routeSlots i {
+    width: 3.9em;
+    height: 3.3em;
+  }
+  #routeSlots button {
+    gap: 0.39em;
+    padding-right: 0.39em;
+  }
+  #routeSlots strong {
+    padding-inline: 0.6em;
+  }
+  #routeSlots b {
+    font-size: 0.82em;
+  }
+  #profileOpen {
+    font-size: 12px;
+  }
+  #loginForm > input {
+    font-size: 16px;
+  }
+  #signIn,
+  #signOut {
+    padding-inline: 0.66em;
+  }
+}
+@media (max-width: 550px) and (max-aspect-ratio: 103/100) {
+  #profileOpen {
+    flex-direction: column;
+    padding: 0.12em 0.25em 0.52em;
+    border-radius: 1.36em;
+    min-width: 4.8em;
+  }
+  #profileOpen span {
+    font-size: 0.9em;
+  }
+  #profileOpen img {
+    width: 2.44em;
+    height: 2.44em;
+  }
+}
+@media (max-width: 420px) {
+  #miniLevel {
+    display: none;
+  }
+  #routeSlots em {
+    margin-left: 0.36em;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  #profileOpen {
+    font-size: 12px;
+  }
+  #miniLevel {
+    display: none;
+  }
+}
+@media (max-aspect-ratio: 103/100), (max-height: 520px) {
+  #profileOpen.guest #miniLevel {
+    display: block;
+    font-size: 10px;
+    padding-inline: 0.4em;
+  }
+}
+@media (max-width: 550px) and (max-aspect-ratio: 103/100) {
+  #profileOpen.guest {
+    display: grid;
+    grid-template-columns: auto auto;
+  }
+  #profileOpen.guest span {
+    grid-column: 1 / 3;
+    grid-row: 2;
+  }
+}
+@media (max-width: 600px) and (orientation: landscape) {
+  #accountOpen {
+    padding-inline: 0.58em;
+    font-size: 12px;
+  }
+  #profileOpen img {
+    display: none;
+  }
+  #profileOpen {
+    padding-inline: 0.55em;
+  }
+  #profileOpen span {
+    max-width: 4em;
+  }
+}
+@media (max-aspect-ratio: 103/100) and (max-width: 700px) {
+  body[data-mode='menu'] #full {
+    display: none;
+  }
+  #detail {
+    font-size: 0.82em;
+  }
+  #atlasTip {
+    font-size: clamp(10px, 3.05vw, 15px);
+  }
+}
+@media (max-height: 555px) and (orientation: landscape) {
+  #profile {
+    padding: 1em 0 1.6em;
+  }
+  #profile article {
+    width: min(88vw, 630px);
+    font-size: 12px;
+    padding: 1em 1.6em;
+  }
+  #profile header {
+    margin-right: 1.4em;
+  }
+  #routeSlots {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #routeSlots button {
+    gap: 0.34em;
+    padding: 0.45em 0.35em;
+  }
+  #routeSlots i {
+    width: 4em;
+  }
+  #routeSlots strong {
+    padding-inline: 0.48em;
+  }
+  #routeSlots b {
+    font-size: 0.85em;
+  }
+  #fieldGuide {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  #fieldGuide small {
+    font-size: 0.79em;
+  }
+  #profile nav {
+    margin: 0.6em 0;
+  }
+  #profile #choosePace,
+  #profile #trail {
+    margin: 0.7em 0 0.35em;
+  }
+  #profile #loginForm {
+    grid-template-columns: auto 1fr auto 1fr;
+    align-items: center;
+  }
+  #profile #loginForm #copyOption {
+    grid-column: 1/3;
+  }
+  #profile #submitLogin {
+    grid-column: 3/5;
+  }
+  #loginForm > input {
+    font-size: 12px;
+  }
+}
+
+body[data-race='true'] #plumes,
+body[data-race='true'] #loot .bean {
+  display: none;
+}
+#raceTrack {
+  display: grid;
+  gap: 0.67em;
+  margin-block: 1em;
+}
+#raceTrack div {
+  display: grid;
+  grid-template-columns: 1.08fr 1fr 1fr 1fr;
+  gap: 0.55em;
+}
+#raceTrack b {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background-size: cover;
+  background-position: center;
+  border-radius: 0.92em;
+  font-size: 0.86em;
+  color: white;
+  text-shadow: 0 0.1em 0.18em #082d3c;
+  padding-bottom: 0.49em;
+}
+#raceTrack button {
+  border: 2px solid white;
+  border-radius: 0.95em;
+  background: #def4ee;
+  flex-direction: column;
+  padding: 0.43em 0 0.36em;
+  box-shadow: 0 0.18em #9bc6c5;
+}
+#raceTrack button:hover {
+  background: #fff19b;
+}
+#raceTrack span {
+  font-size: 0.9em;
+}
+#raceTrack small {
+  font-size: 0.72em;
+  margin-top: 0.14em;
+  text-align: center;
+}
+#raceTrack strong {
+  color: #bb630c;
+  letter-spacing: 0.13em;
+}
+@media (max-width: 500px) {
+  #raceTrack div {
+    gap: 0.28em;
+    grid-template-columns: 0.95fr repeat(3, 1fr);
+  }
+  #raceTrack span {
+    font-size: 0.85em;
+  }
+  #raceTrack b {
+    font-size: 0.81em;
+  }
+}
+@media (max-height: 555px) and (orientation: landscape) {
+  #raceTrack {
+    grid-template-columns: 1fr 1fr;
+  }
+  #raceTrack div {
+    gap: 0.22em;
+  }
+  #raceTrack b,
+  #raceTrack span {
+    font-size: 0.84em;
+  }
+}
