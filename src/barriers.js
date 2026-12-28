@@ -139,16 +139,20 @@ export function barrierAt(pos, o) {
   }
 }
 
-export function resolveBars(r, bottom, height) {
+export function resolveBars(r, bottom, height, top = r.y + height, previousTop = top) {
   for (const o of r.barriers) {
     const hit = barrierAt(r, o)
-    if (!hit || bottom >= hit.high || r.y + height <= hit.low) continue
+    if (!hit || bottom >= hit.high || top <= hit.low) continue
+    if (previousTop <= hit.low) return 'solid'
     // Landing onto a bar or unfolding inside it should never teleport the
     // rider onto the opposite side. Stop or slide on ordinary approaches.
     if (r.y >= hit.high || (o.kind === 'gate' && r.spin > 0.85 && hit.depth > 0.12)) return 'solid'
     const { nx, nz, depth } = hit
     const into = -(r.vx * nx + r.vz * nz)
-    if (r.map.open && !r.impactGrace && into > 5) return 'solid'
+    // Short courses teach the roll from a stationary position. At cruising
+    // speed their practice gates stop the rider; sprinting into one hurts.
+    if (!r.impactGrace && (r.map.open ? into > 5 : r.vitals && into > 8.05))
+      return r.vitals && o.kind !== 'finish' ? o.kind : 'solid'
     r.x += nx * depth
     r.z += nz * depth
     if (into > 0) {

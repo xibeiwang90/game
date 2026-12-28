@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { hoops, WIND } from './ring-collision.js'
 
 // A brass wind gate with an enamel rim, luminous inlay and feathered tips.
 // Share the parts between gates. Only the current destination wears the crown.
@@ -14,9 +15,9 @@ export function windGates(scene, map) {
   const aqua = new T.MeshStandardMaterial({ color: 0x21dace, emissive: 0x008c93, roughness: 0.39 })
   const cream = new T.MeshBasicMaterial({ color: 0xfff8cc })
   const white = new T.MeshBasicMaterial({ color: 0xf3ffff })
-  const halo = new T.TorusGeometry(3.68, 0.175, 10, 64)
-  const seam = new T.TorusGeometry(3.47, 0.058, 6, 64)
-  const wire = new T.TorusGeometry(3.98, 0.033, 5, 64)
+  const halo = new T.TorusGeometry(WIND.radius, WIND.tube, 10, 64)
+  const seam = new T.TorusGeometry(WIND.seam, WIND.seamTube, 6, 64)
+  const wire = new T.TorusGeometry(WIND.wire, WIND.wireTube, 5, 64)
   const wing = new T.SphereGeometry(1, 12, 7)
   const gem = new T.OctahedronGeometry(1)
   function attach(parent, geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) {
@@ -63,27 +64,44 @@ export function windGates(scene, map) {
   const jewel = attach(crown, gem, brass, 0, 4.2, 0, 0.56, 0.78, 0.45)
   attach(crown, gem, cream, 0, 4.2, 0.29, 0.29, 0.45, 0.18)
   scene.add(crown)
+  // Fade the near ring during a ground crossing. Its rim can otherwise
+  // pass between the chase camera and a leaping animal.
+  const faint = [brass, cream, aqua, white].map((m) => {
+    const mat = m.clone()
+    mat.transparent = true
+    mat.depthWrite = false
+    return mat
+  })
+  const trimParts = []
+  crown.traverse((o) => {
+    if (o.isMesh) trimParts.push([o, o.material, o.material === brass ? 0 : 1])
+  })
   const gates = map.rings.map((p, i) => {
     const g = new T.Group()
     g.position.set(p.x, p.y, p.z)
-    const from = map.rings[i - 1] || map.exit
-    g.rotation.y = Math.atan2(from.x - p.x, from.z - p.z)
+    g.rotation.y = hoops(map).wind[i].angle
     const band = attach(g, halo, aqua, 0, 0, 0)
     const trim = attach(g, seam, white, 0, 0, 0)
     scene.add(g)
     return { g, band, trim }
   })
-  return (r, t, playing) => {
+  const draw = (r, t, playing) => {
     crown.visible = false
     for (const [i, { g, band, trim }] of gates.entries()) {
       const d = Math.hypot(g.position.x - r.x, g.position.z - r.z)
       const target = i === r.focus
       g.visible = playing && !r.rings.has(i) && d < (target ? 300 : 133)
       if (!g.visible) continue
-      band.material = target ? brass : aqua
-      trim.material = target ? cream : white
-      if (d > 7) g.rotation.y = Math.atan2(r.x - g.position.x, r.z - g.position.z)
+      const e = r.mischief?.event
+      const faded = e && !r.wing && d < 11 && Math.hypot(g.position.x - e.tx, g.position.z - e.tz) < 8
+      if (faded) {
+        const fade = T.MathUtils.smoothstep(Math.min(e.age, e.duration - e.age), 0, 0.22)
+        for (const mat of faint) mat.opacity = 1 - 0.86 * fade
+      }
+      band.material = faded ? faint[target ? 0 : 2] : target ? brass : aqua
+      trim.material = faded ? faint[target ? 1 : 3] : target ? cream : white
       if (target) {
+        for (const [mesh, original, index] of trimParts) mesh.material = faded ? faint[index] : original
         crown.visible = true
         crown.position.copy(g.position)
         crown.rotation.copy(g.rotation)
@@ -92,6 +110,8 @@ export function windGates(scene, map) {
       }
     }
   }
+  draw.dispose = () => faint.forEach((mat) => mat.dispose())
+  return draw
 }
 
 // Sample the path in world space to draw a pair of tapered slipstreams.

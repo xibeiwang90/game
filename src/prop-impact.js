@@ -7,14 +7,14 @@ function atHeight(p, low, high) {
 }
 
 // Also used to test prospective remount positions without moving the rider.
-export function propAt(r, x, y, z, gap = 0) {
+export function propAt(r, x, y, z, gap = 0, height = 3.4) {
   for (const p of r.solids) {
-    if ((x - p.x) ** 2 + (z - p.z) ** 2 < (p.r + gap) ** 2 && atHeight(p, y, y + 3.4)) return p
+    if ((x - p.x) ** 2 + (z - p.z) ** 2 < (p.r + gap) ** 2 && atHeight(p, y, y + height)) return p
   }
   for (const p of r.boxes) {
     const dx = Math.max(0, Math.abs(x - p.x) - p.w / 2)
     const dz = Math.max(0, Math.abs(z - p.z) - p.d / 2)
-    if (dx * dx + dz * dz < (radius + gap) ** 2 && atHeight(p, y, y + 3.4)) return p
+    if (dx * dx + dz * dz < (radius + gap) ** 2 && atHeight(p, y, y + height)) return p
   }
 }
 
@@ -36,13 +36,14 @@ function contact(r, p, nx, nz, depth, kind) {
 
 // Predict the next bottom of a jump to catch the top face of a short table.
 // Otherwise an airborne seed can enter from above and get pushed across it.
-export function resolveProps(r, bottom) {
+export function resolveProps(r, bottom, top = r.y + 3.4, previousTop = top) {
   for (const p of r.solids) {
     const dx = r.x - p.x,
       dz = r.z - p.z
-    if (Math.abs(dx) >= p.r || Math.abs(dz) >= p.r || !atHeight(p, bottom, r.y + 3.4)) continue
+    if (Math.abs(dx) >= p.r || Math.abs(dz) >= p.r || !atHeight(p, bottom, top)) continue
     const d = Math.hypot(dx, dz)
     if (d >= p.r) continue
+    if (previousTop < (p.y ?? 0) && p.h != null) return p.impact ?? 'solid'
     const hit = contact(r, p, d ? dx / d : 1, d ? dz / d : 0, p.r - d, 'solid')
     if (hit) return hit
   }
@@ -51,12 +52,12 @@ export function resolveProps(r, bottom) {
       dz = r.z - p.z,
       w = p.w / 2,
       d = p.d / 2
-    if (Math.abs(dx) >= w + radius || Math.abs(dz) >= d + radius || !atHeight(p, bottom, r.y + 3.4))
-      continue
+    if (Math.abs(dx) >= w + radius || Math.abs(dz) >= d + radius || !atHeight(p, bottom, top)) continue
     let nx = dx - Math.min(w, Math.max(-w, dx)),
       nz = dz - Math.min(d, Math.max(-d, dz))
     const length = Math.hypot(nx, nz)
     if (length >= radius) continue
+    if (previousTop < (p.y ?? 0) && p.h != null) return p.impact ?? 'building'
     let depth = radius - length
     if (length > 0) {
       nx /= length

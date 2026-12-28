@@ -1,4 +1,5 @@
 import { forestLimbs } from './limbs.js'
+import { hitRing } from './ring-collision.js'
 import { propAt } from './prop-impact.js'
 import { barrierAt } from './barriers.js'
 import { railSegments } from './rails.js'
@@ -35,6 +36,7 @@ export function woodIndex(map) {
     for (const o of map.trees) insert(o)
     for (const o of forestLimbs(map)) insert(o)
   }
+  for (const o of map.sceneryCapsules ?? []) insert(o)
   for (const { x1, y1, z1, x2, y2, z2, r, bridge } of railSegments(map)) {
     insert({ ax: x1, ay: y1, az: z1, bx: x2, by: y2, bz: z2, r, bridge, kind: 'rail' })
   }
@@ -75,8 +77,8 @@ export function hitWood(grid, x, y, z, height = 3.4, pad = 0) {
   return null
 }
 // Keep the full upright pose clear even if a crash interrupted a roll.
-function occupied(r, x, y, z, gap = 0, height = 3.4) {
-  if (propAt(r, x, y, z, gap)) return true
+export function occupied(r, x, y, z, gap = 0, height = 3.4) {
+  if (propAt(r, x, y, z, gap, height) || hitRing(r, x, y, z, height, gap)) return true
   return r.barriers?.some((b) => {
     const hit = barrierAt({ x, z }, b)
     return hit && y < hit.high && y + height + gap > hit.low
@@ -92,12 +94,15 @@ function backtrack(r, ground, ox, oy, oz, kind) {
   // A failed roll may start underneath a beam. Tumble out in the
   // folded pose, then stand up only where the full body fits.
   const folded = r.spin ? 2.77 : 3.4
+  // On a steep downhill jump the local deck may already be metres below
+  // the take-off height. Recover on this deck, not at a distant checkpoint.
+  const localFloor = ground(ox, oz, r.map)?.y ?? r.lastFloor
   for (const distance of [kind === 'trunk' ? 2.65 : 3.34, 1.5, 0.72, 0.28, 4.85]) {
     for (const offset of [0, 0.46, -0.46, 0.94, -0.94, 1.5, -1.5, Math.PI]) {
       const x = ox - distance * Math.sin(angle + offset),
         z = oz - distance * Math.cos(angle + offset)
       const land = ground(x, z, r.map)
-      if (!land || Math.abs(land.y - r.lastFloor) > 2.4 || hitWood(r.wood, x, land.y, z, 3.64, 0.16)) continue
+      if (!land || Math.abs(land.y - localFloor) > 2.4 || hitWood(r.wood, x, land.y, z, 3.64, 0.16)) continue
       if (occupied(r, x, land.y, z, 0.12)) continue
       let clear = true
       for (let i = 0.1; i < 1; i += 0.1) {
@@ -137,9 +142,10 @@ export function startCrash(r, ground, ox, oy, oz, kind) {
   r.wing = r.flight = r.loose = null
   r.air = r.bounce = false
   r.pending = r.spin = r.speed = r.vx = r.vy = r.vz = r.stomp = r.bank = r.coyote = 0
+  r.vitals?.damage(r, kind)
   r.emit('crash', kind)
   // No nearby shore: avoid sweeping the camera across the entire map.
-  if (Math.hypot(end.x - ox, end.z - oz) > 5) r.respawn()
+  if (!r.vitals?.out && Math.hypot(end.x - ox, end.z - oz) > 5) r.respawn()
   return true
 }
 
@@ -220,15 +226,21 @@ function slideRail(r, ground, o, ox, oy, oz) {
 }
 
 export function crashCheck(r, ground, ox, oy, oz) {
-  if (!r.wood) return false
   const height = 3.4 - 0.63 * rollFold(r.spin)
   const distance = Math.hypot(r.x - ox, r.y - oy, r.z - oz)
   // Extra samples for fast landings, boosts and thin twigs.
   const n = Math.max(1, Math.ceil(distance / 0.12))
   for (let j = 1; j <= n; j++) {
     const t = j / n
-    const contact = hitWood(r.wood, ox + (r.x - ox) * t, oy + (r.y - oy) * t, oz + (r.z - oz) * t, height)
-    if (!contact) continue
+    const x = ox + (r.x - ox) * t,
+      y = oy + (r.y - oy) * t,
+      z = oz + (r.z - oz) * t
+    const contact = hitWood(r.wood, x, y, z, height) || hitRing(r, x, y, z, height)
+    if (!contact) {
+      // A scripted transfer follows its own arc, bypassing ordinary slide resolution.
+      if (r.flight && occupied(r, x, y, z, 0, height)) return startCrash(r, ground, ox, oy, oz, 'solid')
+      continue
+    }
     if (contact.kind === 'rail' && slideRail(r, ground, contact, ox, oy, oz)) return false
     return startCrash(r, ground, ox, oy, oz, contact.kind || 'trunk')
   }
@@ -237,7 +249,8 @@ export function crashCheck(r, ground, ox, oy, oz) {
     r.land &&
     !r.spin &&
     (!r.lastSafe || (r.x - r.lastSafe.x) ** 2 + (r.z - r.lastSafe.z) ** 2 > 0.36) &&
-    !hitWood(r.wood, r.x, r.y, r.z, 3.64, 0.29)
+    !hitWood(r.wood, r.x, r.y, r.z, 3.64, 0.29) &&
+    !occupied(r, r.x, r.y, r.z, 0.12)
   )
     r.lastSafe = { x: r.x, y: r.y, z: r.z }
   return false

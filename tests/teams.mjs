@@ -168,7 +168,7 @@ async function run(touch) {
     assert.ok(await pressed('pick-home'))
     assert.equal(await text('start'), stories.home.title)
     const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('parrot-team')))
-    assert.deepEqual(stored, { bird, food, story: true, long: false })
+    assert.deepEqual(stored, { bird, food, story: true, long: false, balance: true })
     for (const [key, id, catalog] of [
       ['bird', bird, birds],
       ['food', food, foods],

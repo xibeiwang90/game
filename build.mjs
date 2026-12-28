@@ -26,7 +26,17 @@ const css = (
   '\n' +
   (await readFile('src/passport.css', 'utf8')) +
   '\n' +
-  (await readFile('src/sky.css', 'utf8'))
+  (await readFile('src/sky.css', 'utf8')) +
+  '\n' +
+  (await readFile('src/shop.css', 'utf8')) +
+  '\n' +
+  (await readFile('src/life.css', 'utf8')) +
+  '\n' +
+  (await readFile('src/mobile.css', 'utf8')) +
+  '\n' +
+  (await readFile('src/point-book.css', 'utf8')) +
+  '\n' +
+  (await readFile('src/endurance.css', 'utf8'))
 ).replace('/* DESTINATIONS */', ':root{' + photos.join('') + '}')
 const title = await readFile('assets/title.png', 'base64')
 const license = await readFile('node_modules/three/LICENSE', 'utf8')

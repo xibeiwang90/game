@@ -13,7 +13,7 @@ const key = (w) => 'parrot-long-walk-v1-' + w.id
 export function saveRoute(w, r) {
   if (w.map.race || w.map.dodge) return
   try {
-    if (r?.trip) storage.setItem(key(w), JSON.stringify(r.trip.saved))
+    if (r?.trip && !r.vitals?.out) storage.setItem(key(w), JSON.stringify(r.trip.saved))
     else storage.removeItem(key(w))
   } catch {}
 }
@@ -279,7 +279,15 @@ export function travelUI({ game: r, world, mode, setMode, bind, input, refresh }
     refresh()
   })
   window.addEventListener('keydown', (e) => {
-    if (mode() === 'profile' || e.ctrlKey || e.metaKey || e.altKey || e.repeat || (!r.trip && !r.map.open))
+    if (
+      mode() === 'profile' ||
+      mode() === 'shop' ||
+      e.ctrlKey ||
+      e.metaKey ||
+      e.altKey ||
+      e.repeat ||
+      (!r.trip && !r.map.open)
+    )
       return
     if (e.code === 'KeyT' && r.map.open) {
       e.preventDefault()

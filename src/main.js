@@ -1,3 +1,8 @@
+import { LAUNCH_COST, SEED_BOOST, LOW } from './endurance.js'
+import { setupShop } from './shop.js'
+import { beginRound, currentRound, finishRound } from './purse.js'
+import { lifeDisplay, resultCard } from './life-ui.js'
+import { KNOCKOUT } from './vitals.js'
 import { rangeOf } from './ranges.js'
 import { claimTreasure, treasureStats } from './score.js'
 import { nearSecretHint } from './secrets.js'
@@ -103,6 +108,7 @@ function updateSceneLabels() {
     document.body.dataset.long = 'true'
     setupSky(world)
   }
+  $('healthHelp').hidden = !!(world.map.dodge || world.map.race)
   $('guide').lastElementChild.innerHTML = team.long ? '<kbd>C</kbd> 对准目标' : '滚轮调速'
   for (const w of worlds) {
     const btn = $('pick-' + w.id)
@@ -130,13 +136,20 @@ function setMode(next) {
   $('atlas').hidden = mode !== 'atlas'
   document.body.dataset.mode = next
   if (mode !== 'play') input.release()
-  $('overlay').hidden = !['pause', 'win', 'help'].includes(mode)
+  $('overlay').hidden = !['pause', 'win', 'help', 'lost'].includes(mode)
   for (const [id, name] of [
     ['how', 'help'],
     ['rest', 'pause'],
     ['win', 'win'],
+    ['lost', 'lost'],
   ])
     $(id).hidden = mode !== name
+  if (['pause', 'win', 'lost'].includes(mode)) {
+    const round = currentRound(game)
+    const button = $(mode + 'Points')
+    button.hidden = !round
+    if (round) button.querySelector('strong').textContent = '本局 +' + (round.seeds + round.bonus) + ' 积分'
+  }
   if (mode === 'pause') {
     $('summary').textContent =
       (game.land?.name || world.name) +
@@ -216,6 +229,11 @@ function setMode(next) {
   }
   if (mode === 'pause')
     $('quickHelp').textContent += mobile ? ' 长按跳跃蓄力，松手起跳。' : ' 按住空格蓄力，松开起跳。'
+  if (mode === 'pause' && (world.map.open || (world.map.region && !world.map.race)))
+    $('quickHelp').textContent +=
+      ' 耐力 ' + Math.floor(game.stamina) + '/100，走动恢复，吃麻籽 +' + SEED_BOOST + '。'
+  if (mode === 'pause' && game.vitals)
+    $('quickHelp').textContent += ' 星星 ' + game.vitals.stars + '/4，捡带加号的星星补血，归零后本局重开。'
   sound.music((mode === 'play' || mode === 'quest') && !game.done)
 }
 function notice(str, duration = 1.3) {
@@ -229,6 +247,7 @@ function refreshTreasure() {
   $('treasureButton').setAttribute('aria-label', '宝藏积分 ' + points + ' 分，查看寻宝线索')
 }
 function start() {
+  if (mode === 'faint') return
   const resume = mode === 'menu' || mode === 'help'
   const data = resume ? resumeData(world) : null
   if (!view) return
@@ -239,6 +258,7 @@ function start() {
   saveTeam(team)
   const preview = resume && world.map.region ? game.ride.seed : null
   game.reset()
+  game.beginAdventure(world.id)
   if (preview !== null && !data) game.ride.restore({ seed: preview })
   if (game.trip && !resume) saveRoute(world)
   acc = 0
@@ -265,6 +285,10 @@ function start() {
     input.look.align(game.heading)
     notice(world.map.race.name + ' · ' + world.map.race.par + ' 秒内冲过拱门', 2.5)
   }
+  beginRound(game, world)
+  if (world.map.open) saveSky(world, game)
+  else if (world.map.region) saveRoute(world, game)
+  shop.begin()
   elapsedWin = 0
   goalCount = completedGoals()
   checkGoals = false
@@ -300,6 +324,33 @@ function pause() {
 function onEvent(name, p) {
   view.event(name, game, p)
   sound.cue(name === 'feather' ? 'checkpoint' : name, game.picked.size)
+  if (name === 'hurt' || name === 'heal') {
+    const healed = name === 'heal'
+    if (world.map.open) saveSky(world, game)
+    if (world.map.region) saveRoute(world, game)
+    if (healed) notice('生命星 +1　·　' + p.stars + ' / 4', 1.45)
+    else if (!p.stars) {
+      finishRound(game, 'lost')
+      flush()
+      setMode('faint')
+    }
+    if (healed) sound.cue('checkpoint')
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+      $('lifeFlash').animate(
+        [
+          { opacity: 0.88, color: healed ? '#39ffd6' : '#ff314c' },
+          { opacity: 0, color: healed ? '#39ffd6' : '#ff314c' },
+        ],
+        { duration: 430 },
+      )
+    return
+  }
+  if (name === 'pickup' || name === 'shield' || name === 'mischief') {
+    shop.event(name, p)
+    if (world.map.region && !world.map.race) saveRoute(world, game)
+    if (world.map.open && name === 'shield') saveSky(world, game)
+    if (name !== 'pickup') return
+  }
   if (name === 'secret') {
     const bonus = claimTreasure(p.id)
     if (!bonus) return
@@ -320,6 +371,20 @@ function onEvent(name, p) {
     sound.cue('evade')
     return
   }
+  if (name === 'lowEnergy') {
+    notice('耐力偏低 · 找地方落脚，吃麻籽补充', 2)
+    return
+  }
+  if (name === 'tired') {
+    notice('耐力不足 ' + LAUNCH_COST + '% · 走动恢复，吃麻籽 +' + SEED_BOOST + '%', 1.6)
+    return
+  }
+  if (name === 'glide' || name === 'seekLand' || name === 'safeReturn') {
+    if (world.map.open) saveSky(world, game)
+    if (name === 'safeReturn') notice('已回到安全点 · 走动恢复耐力', 1.8)
+    else notice(name === 'glide' ? '耐力耗尽 · 转向滑翔寻找落脚点' : '这里无法落地 · 请移向地面', 1.9)
+    return
+  }
   if (name === 'takeoff') {
     if (!mobile && game.map.open) notice('', 0)
     else notice(mobile ? '按住上升或下降，点落地收翼' : '空格上升 · J 下降 · 越过路标后收翼', 1.6)
@@ -334,7 +399,12 @@ function onEvent(name, p) {
     notice('下方没有落脚点，飞到陆地再降落', 1.7)
     return
   }
+  if (name === 'refuel') {
+    notice('麻籽补充了耐力 · 可以继续飞行', 1.3)
+    return
+  }
   if (name === 'perch') {
+    if (game.stamina <= LOW) notice('平稳落地 · 走动或吃麻籽恢复耐力', 1.6)
     sound.cue('land')
     return
   }
@@ -343,12 +413,17 @@ function onEvent(name, p) {
     if (world.map.region) saveRoute(world, game)
     const impact = {
       rail: '撞到护栏啦！减速绕行，矮栏可以跳过',
+      ring: '碰到环边啦！对准圆心再穿过',
       building: '撞到建筑啦！沿着墙边绕过去',
       furniture: '撞到家具啦！减速绕行或提前跳起',
       solid: '撞上障碍啦！先减速再转弯',
     }[p]
     if (impact) {
       notice(impact, 1.62)
+      return
+    }
+    if (!world.map.trees && (p === 'gate' || p === 'log')) {
+      notice(p === 'gate' ? '撞到横梁啦！靠近时翻滚' : '撞上矮障碍！提前跳起或绕行', 1.55)
       return
     }
     const action =
@@ -432,6 +507,7 @@ function onEvent(name, p) {
     fade?.cancel()
     fade = $('fade').animate([{ opacity: 0.83 }, { opacity: 0 }], { duration: 510, easing: 'ease-out' })
   } else if (name === 'finish') {
+    finishRound(game, 'won')
     if (world.map.race) {
       const { current, best, bonus } = finishRace(game)
       $('medal').hidden = true
@@ -587,6 +663,8 @@ function showJumpCharge() {
 }
 function updateHud(dt) {
   showJumpCharge()
+  shop.update()
+  lifeDisplay(game, dt, world)
   if (!team.dodge || game.started) messageFor -= dt
   // A short bridge can start inside a reward's display time. Always surface the takeoff prompt there.
   if (game.launchPad && !game.air && !game.done) messageFor = 0
@@ -620,7 +698,15 @@ function updateHud(dt) {
       '帮' + story().friends[f.i] + '　·　' + story().tasks[f.i][1]
     $('message').textContent = ''
   }
-  const hint = messageFor > 0 || f || game.trip ? '' : contextual()
+  // Keep the instruction available when a reward briefly shares the approach.
+  const nearbyHint = f || game.trip ? '' : contextual()
+  const urgentHint =
+    !game.map.open && (game.blocked || nearbyHint.includes('跳过') || nearbyHint.includes('翻滚'))
+  if (urgentHint && messageFor > 0) {
+    messageFor = 0
+    $('message').textContent = ''
+  }
+  const hint = messageFor > 0 ? '' : nearbyHint
   if (hint !== lastHint) {
     $('hint').textContent = hint
     $('hint').hidden = !hint
@@ -699,6 +785,13 @@ function bind(id, fn) {
   })
 }
 const context = { game, bind, setMode, mode: () => mode }
+const shop = setupShop({ ...context, view: () => view, notice, sound })
+for (const id of ['pausePoints', 'lostPoints', 'winPoints']) bind(id, () => shop.open())
+bind('profileRecords', () => {
+  if (mode !== 'profile') return
+  $('profileClose').click()
+  shop.openRecords()
+})
 const showTeam = teamMenu({
   ...context,
   view: () => view,
@@ -765,6 +858,8 @@ bind('again', start)
 bind('restart', start)
 bind('pauseHome', home)
 bind('winHome', home)
+bind('retryRun', start)
+bind('lostHome', home)
 bind('sound', () => {
   sound.toggle()
   soundIcon()
@@ -841,10 +936,10 @@ if (mobile) {
 }
 let savedAt = 0
 window.addEventListener('pagehide', () => {
-  if (world.map.open && mode === 'play') {
-    saveSky(world, game)
-    flush()
-  }
+  if (game.done || (mode !== 'play' && !(mode === 'shop' && shop.inGame()))) return
+  if (world.map.open) saveSky(world, game)
+  else if (world.map.region) saveRoute(world, game)
+  flush()
 })
 let last = 0,
   acc = 0
@@ -852,13 +947,17 @@ const step = 1 / 120
 function frame(ms) {
   const dt = last ? Math.max(0, Math.min(0.085, (ms - last) * 0.001)) : 0
   last = ms
-  if (mode === 'play') {
+  if (mode === 'play' || mode === 'faint') {
     acc += dt
     while (acc >= step) {
-      game.tick(step, input.sample(step))
+      game.tick(step, game.vitals?.out ? {} : input.sample(step))
       acc -= step
     }
-    if (game.map.open && game.started && ms - savedAt >= 4500) {
+    if (game.vitals?.out && game.vitals.deadAge >= KNOCKOUT) {
+      resultCard(game)
+      setMode('lost')
+    }
+    if (mode === 'play' && game.map.open && game.started && ms - savedAt >= 4500) {
       savedAt = ms
       saveSky(world, game)
     }
@@ -870,11 +969,11 @@ function frame(ms) {
     requestAnimationFrame(frame)
     return
   }
-  if (mode === 'atlas' || mode === 'profile') {
+  if (mode === 'atlas' || mode === 'profile' || mode === 'shop') {
     requestAnimationFrame(frame)
     return
   }
-  const freeze = ['pause', 'help', 'win'].includes(mode)
+  const freeze = ['pause', 'help', 'win', 'lost'].includes(mode)
   const b = ['menu', 'help', 'choose', 'profile'].includes(mode) ? 0 : smooth(game.intro / 0.82)
   view.draw(mode, game, freeze ? 0 : dt, b, input.look)
   requestAnimationFrame(frame)
@@ -884,6 +983,7 @@ async function select(next, race) {
   $('loading').querySelector('b').textContent = '正在前往' + next.name + '…'
   try {
     if (view) {
+      shop.clearPreview()
       view.dispose()
       view = null
       await new Promise((resolve) => setTimeout(resolve, 25))
@@ -915,4 +1015,7 @@ async function select(next, race) {
       '无法加载 3D 画面，请用支持 WebGL 2 的 Chrome 或 Edge 打开。'
   }
 }
-select(world).then(() => frame(performance.now()))
+select(world).then(() => {
+  frame(performance.now())
+  if (mode === 'menu' && new URLSearchParams(location.search).get('panel') === 'wardrobe') shop.open()
+})

@@ -5,8 +5,13 @@ import { rollFold } from './timber-collision.js'
 import { chaseAngle } from './chase.js'
 import { expandFlock } from './flock.js'
 import { hunters, leanRide } from './hunters.js'
+import { reaction, moveRider } from './reaction.js'
 import { markers } from './markers.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { starArt } from './star-art.js'
+import { mischiefArt } from './mischief-art.js'
+import { wearAccessory, registerFlock } from './accessories.js'
+import { wardrobe } from './purse.js'
 import hero from '../assets/parrot.glb'
 import shell from '../assets/seed.glb'
 import cockatiel from '../assets/cockatiel.glb'
@@ -135,6 +140,8 @@ function effects(scene) {
         ang = r() * tau
       m.geometry = win ? paper : dust ? dot : shape
       m.material = colors[win ? 4 + (i % 4) : dust ? 3 : kind === 'prism' ? 4 + (idx % 4) : i % 3]
+      if (kind === 'hurt') m.material = colors[i % 3 ? 4 : 6]
+      if (kind === 'heal') m.material = colors[i % 3 ? 5 : 2]
       m.visible = true
       m.position.set(x, y, z)
       a.life = a.max = win ? 1.8 + r() * 2 : dust ? 0.22 + r() * 0.32 : 0.28 + r() * 0.3
@@ -188,6 +195,7 @@ export function createRenderer(canvas) {
 }
 export async function createView(renderer, world, options) {
   const canvas = renderer.domElement
+  const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
   const { feathers, exit, seeds, obstacles } = world.map,
     pads = padsOf(world.map)
   const island = world.id === 'island',
@@ -214,6 +222,7 @@ export async function createView(renderer, world, options) {
   const [seedData, ...casts] = await Promise.all([shell, ...Object.values(species)].map(load))
   const cast = Object.fromEntries(Object.keys(species).map((id, i) => [id, casts[i]]))
   expandFlock(cast)
+  registerFlock(cast)
   const time = { value: 0 },
     sunset = { value: 0 },
     scenery = world.build(scene, time, sunset)
@@ -241,6 +250,7 @@ export async function createView(renderer, world, options) {
     head,
     tail,
     wings,
+    eyes,
     bones,
     actions,
     active,
@@ -253,6 +263,9 @@ export async function createView(renderer, world, options) {
         obj.frustumCulled = false
       }
     })
+  function setAccessory(item) {
+    wearAccessory(bird, options.bird, item)
+  }
   function setBird(id) {
     if (bird) {
       mixer.stopAllAction()
@@ -262,10 +275,15 @@ export async function createView(renderer, world, options) {
     const data = cast[id]
     bird = data.scene
     pivot.add(bird)
+    wearAccessory(bird, id, wardrobe().outfit)
     mixer = new T.AnimationMixer(bird)
     head = bird.getObjectByName('Head')
     tail = bird.getObjectByName('Tail')
     wings = ['WingR', 'WingL'].map((name) => bird.getObjectByName(name))
+    eyes = ['EyeR', 'EyeL'].map((name) => {
+      const eye = bird.getObjectByName(name)
+      return { eye, height: eye.scale.z }
+    })
     bones = [head, tail, ...wings].map((bone) => ({ bone, base: bone.quaternion.clone() }))
     actions = Object.fromEntries(data.animations.map((c) => [c.name, mixer.clipAction(c)]))
     active = null
@@ -286,7 +304,8 @@ export async function createView(renderer, world, options) {
   setBird(options.bird)
   scene.add(root)
   const holders = [],
-    mounts = new Map()
+    mounts = new Map(),
+    seedSpin = new T.Quaternion()
   let wheelAngle = 0
   function mount(id) {
     if (!mounts.has(id)) mounts.set(id, makeMount(id, seedData.scene))
@@ -294,6 +313,7 @@ export async function createView(renderer, world, options) {
   }
   function setFood(id) {
     wheelAngle = 0
+    seedSpin.identity()
     for (const g of holders) {
       g.clear()
       g.quaternion.identity()
@@ -315,6 +335,8 @@ export async function createView(renderer, world, options) {
   feet.scale.set(1.24, 0.87, 1)
   feet.material.opacity = 0.8
   scene.add(shadow, feet)
+  const drawMischief = mischiefArt(scene)
+  const drawStars = starArt(scene)
   const animateThreats = world.campaign ? hunters(scene, world.map.region) : null
   const updateMarkers = world.map.route ? markers(scene, world, mask) : null
   const props = themedProps(world.id, createProps(forest))
@@ -449,9 +471,13 @@ export async function createView(renderer, world, options) {
     tilt = 0,
     lastGround = 0,
     follow = 0,
+    focusDrop = 0,
+    focusX = 0,
+    focusZ = 0,
     sway = 0
   const axis = vec(),
     roll = new T.Quaternion()
+  const rider = { root, pivot, seed, feet, axis, roll }
   let tracking = false
   function resize() {
     w = canvas.clientWidth
@@ -465,7 +491,7 @@ export async function createView(renderer, world, options) {
       !dt &&
       w === canvas.clientWidth &&
       h === canvas.clientHeight &&
-      ['pause', 'win', 'help'].includes(state)
+      ['pause', 'win', 'lost', 'help'].includes(state)
     )
       return
     if (canvas.clientWidth !== w || canvas.clientHeight !== h) resize()
@@ -484,16 +510,19 @@ export async function createView(renderer, world, options) {
     const meeting = state === 'quest'
     const wheel = options.food !== 'seed'
     const airborne = !!run.wing
+    const gliding = !!run.wing?.exhausted
     const goal = airborne ? 1 : 0
     inFlight = playing && tracking ? inFlight + (goal - inFlight) * (1 - Math.exp(-dt * 5.2)) : goal
     const portrait = camera.aspect <= 1.03
-    const rolling = rollFold(spin)
+    const hit = reaction(run, motion.matches)
+    const control = 1 - (hit?.weight ?? 0)
+    const rolling = rollFold(spin) * control
     const crouch = smooth(run.jumpCharge)
     const squash = sin(stomp * Math.PI) * 0.104
     pose(
-      !playing || run.done || run.recovery > 0
+      !playing || run.done || run.recovery > 0 || run.vitals?.out || run.fall || run.crash || run.ride?.down
         ? 'Idle'
-        : air || (run.crash && (run.crash.age < 0.44 || run.crash.age > 1.04))
+        : air
           ? 'Fly'
           : spin
             ? 'Duck'
@@ -502,37 +531,51 @@ export async function createView(renderer, world, options) {
               : 'Idle',
       dt === 0 ? 0 : 0.116,
     )
-    actions.Fly.timeScale = airborne ? (run.vy > 1 ? 1.45 : run.vy < -2 ? 0.52 : 1.05) : 1
+    actions.Fly.timeScale = gliding ? 0.18 : airborne ? (run.vy > 1 ? 1.45 : run.vy < -2 ? 0.52 : 1.05) : 1
     actions.Run.timeScale = clamp(speed / 6.4, 0.7, 1.9)
     for (const { bone, base } of bones) bone.quaternion.copy(base)
-    mixer.update(dt)
+    for (const e of eyes) e.eye.scale.z = e.height
+    mixer.update(run.vitals?.out && run.vitals.deadAge > 0.84 ? 0 : dt)
     for (const { bone, base } of bones) base.copy(bone.quaternion)
+    for (const e of eyes) {
+      e.height = e.eye.scale.z
+      if (hit) e.eye.scale.z *= 1 - 0.88 * hit.blink
+    }
     celebration = run.done ? celebration + dt : 0
     const cheer = smooth((celebration - 0.1) / 0.65)
     const glance = sin(run.intro * 1.08) * smooth((2.3 - speed) / 2.3) * b
-    const balance = air || spin || run.done ? 0 : bank + (run.ride?.lean || 0) * 0.83
+    const balance = air || spin || run.done ? 0 : (bank + (run.ride?.lean || 0) * 0.83) * control
     if (!air && !spin) head.rotateZ(-0.46 * balance - (0.57 * glance + 0.095 * b) * (1 - cheer))
     tail.rotateZ(0.51 * balance + 0.2 * crouch)
     head.rotateZ(0.13 * crouch)
+    if (hit) {
+      head.rotateY(hit.nod)
+      head.rotateZ(hit.shake)
+      tail.rotateZ(hit.tail)
+    }
     const spread =
-      (airborne ? 0.58 + 0.09 * sin(t * 9) : 0) +
+      (gliding ? 0.74 + 0.025 * sin(t * 4) : airborne ? 0.58 + 0.09 * sin(t * 9) : 0) +
       abs(balance) * 0.81 +
       cheer * (0.5 + 0.13 * sin(t * 13)) +
       0.32 * crouch
     for (let i = 0; i < 2; i++) {
-      wings[i].rotateZ((i === 0 ? 1 : -1) * spread)
-      wings[i].rotateY(spread * 0.62)
+      const side = i === 0 ? 1 : -1
+      const fan = hit ? spread + hit.wing - side * hit.asym : spread
+      wings[i].rotateZ(side * fan)
+      wings[i].rotateY(fan * 0.62)
     }
     const yaw = Math.PI * 0.5 - heading + cheer * delta(0, heading - look.yaw + Math.PI + 0.43)
     const stride = t * 13
     root.position.set(x, 2 * RADIUS + y - squash + inFlight * sin(t * 8) * 0.058, z)
     root.rotation.order = 'YXZ'
     root.rotation.y = mix(-0.63 - 0.09 * sin(t * 1.65), yaw, b)
-    root.rotation.x = bank + Math.sin(stride) * 0.054 * clamp(speed / 7) * (air || spin ? 0 : 1)
+    root.rotation.x = control * (bank + Math.sin(stride) * 0.054 * clamp(speed / 7) * (air || spin ? 0 : 1))
     pivot.rotation.z = -tau * smooth((spin - 0.06) / 0.89) + (air ? clamp(run.vy * 0.022, -0.28, 0.27) : 0)
     pivot.rotation.z += run.done ? 0.06 * sin(4 * t) : -(airborne ? 0.48 : 0.096) * clamp(speed / 14)
     if (airborne) head.rotateZ(0.31 * clamp(speed / 14))
     pivot.rotation.z -= 0.13 * crouch
+    if (hit && control < 1)
+      pivot.rotation.z = control * Math.atan2(sin(pivot.rotation.z), cos(pivot.rotation.z))
     pivot.scale.set(1 - 0.47 * rolling, 1 - 0.34 * rolling - squash - 0.14 * crouch, 1 - 0.17 * rolling)
     pivot.position.y = 0.55 * rolling
     bird.position.y = -0.87 * rolling
@@ -542,9 +585,13 @@ export async function createView(renderer, world, options) {
     if (wheel) {
       if (!flight && length < 3) wheelAngle -= length / RADIUS
       seed.rotation.set(0, mix(-0.56, Math.PI / 2 - heading, b), wheelAngle, 'YXZ')
-    } else if (!flight && length > 0 && length < 3) {
-      axis.set(dz / length, 0, -dx / length)
-      seed.quaternion.premultiply(roll.setFromAxisAngle(axis, length / RADIUS)).normalize()
+    } else {
+      // The brief sideways skid must not accumulate into the rolling angle.
+      if (!flight && length > 0 && length < 3) {
+        axis.set(dz / length, 0, -dx / length)
+        seedSpin.premultiply(roll.setFromAxisAngle(axis, length / RADIUS)).normalize()
+      }
+      seed.quaternion.copy(seedSpin)
     }
     animX = x
     animZ = z
@@ -553,35 +600,22 @@ export async function createView(renderer, world, options) {
     seed.position.set(x, RADIUS + y - squash * 0.5, z)
     seed.scale.set(1 + squash * 0.48, 1 - squash * 0.65, 1 + squash * 0.42)
     feet.position.set(x, y + 2 * RADIUS + 0.006 - squash, z)
-    leanRide(run, root, seed, feet, wheel)
+    leanRide(run, root, seed, feet, wheel, hit?.weight)
     if (airborne) {
       const scale = 1 - smooth(Math.min(run.wing.age / 0.32, run.land ? (y - run.land.y) / 2 : 1))
       feet.visible = false
       seed.visible = scale > 0.01
       seed.scale.multiplyScalar(scale)
     }
-    if (run.crash) {
-      const { age, side, tumble } = run.crash
-      const toss = sin(Math.PI * clamp(age / 0.54))
-      const hop = sin(Math.PI * clamp((age - 0.94) / 0.51))
-      const loose = smooth(age / 0.46) * (1 - smooth((age - 0.85) / 0.47))
-      const sx = cos(heading) * side,
-        sz = sin(heading) * side
-      feet.visible = false
-      root.position.x += 0.24 * sx * tumble
-      root.position.z += 0.24 * sz * tumble
-      root.position.y += 0.76 * toss + 0.49 * hop - 0.97 * tumble
-      root.rotation.x = side * tumble * 1.16
-      pivot.rotation.z -= 0.36 * toss
-      seed.position.x -= 1.58 * sx * loose
-      seed.position.z -= 1.58 * sz * loose
-      seed.position.y += 0.49 * toss + 0.17 * sin(Math.PI * clamp((age - 0.54) / 0.29))
-      seed.rotation.set(1.45 * side * loose, Math.PI / 2 - heading, -side * loose * 3.51, 'YXZ')
-    }
+    if (hit) moveRider(run, hit, rider, wheel)
     const surface = run.land
     const floorY = surface?.y ?? 0
     const bridge = surface?.bridge
-    shadow.position.set(x, floorY + (bridge ? 0.092 : 0.042), z)
+    shadow.position.set(
+      hit ? root.position.x : x,
+      floorY + (bridge ? 0.092 : 0.042),
+      hit ? root.position.z : z,
+    )
     shadow.scale.setScalar(2.63 + Math.max(0, y - floorY) * 0.27)
     shadow.material.opacity = 0.72 - clamp((y - floorY) / 3) * 0.62
     shadow.visible = !!surface && !flight && !meeting
@@ -591,6 +625,16 @@ export async function createView(renderer, world, options) {
       const k = (bridge.y2 - bridge.y1) / (vx * vx + vz * vz)
       shadow.quaternion.setFromUnitVectors(vec(0, 0, 1), vec(-vx * k, 1, -vz * k).normalize())
     } else shadow.rotation.set(-Math.PI / 2, 0, 0)
+    // While the mount is loose, project the foot shadow onto the floor below it.
+    if (hit && abs(hit.slide) > 0.1 && shadow.visible && seed.visible) {
+      feet.visible = true
+      feet.position.set(seed.position.x, shadow.position.y, seed.position.z)
+      feet.quaternion.copy(shadow.quaternion)
+      feet.material.opacity = 0.6 * smooth(abs(hit.slide)) * (1 - clamp(hit.bounce / 1.8))
+    } else {
+      feet.rotation.set(-Math.PI / 2, 0, 0)
+      feet.material.opacity = 0.8
+    }
     old.visible = !!loose
     if (loose) {
       old.position.set(loose.x, RADIUS + loose.y, loose.z)
@@ -693,7 +737,7 @@ export async function createView(renderer, world, options) {
       m.rotation.set(0, t * 2 + i, -0.3 + 0.16 * sin(t * 3 + i))
       m.scale.setScalar((1 - smooth((d - 34) / 6)) * 1.24)
     }
-    if (dt && playing && !fall && !run.done && !air && speed > 2 && (dust -= dt) < 0) {
+    if (dt && playing && !fall && !run.done && !run.vitals?.out && !air && speed > 2 && (dust -= dt) < 0) {
       dust = spin ? 0.05 : 0.122
       fx.puff(
         x - 0.42 * sin(heading),
@@ -720,9 +764,13 @@ export async function createView(renderer, world, options) {
     const distBack = (portrait ? 11.7 : 10.85) + 0.85 * sway + flock * 1.12
     const pitch = Math.max(0.12, look.pitch - (world.map.open ? 0.165 + 0.165 * inFlight : 0.275 * inFlight))
     const back = cos(pitch) * distBack
-    const focusY = root.position.y + 0.93 - 0.31 * rolling - (run.crash ? run.crash.tumble * 0.62 : 0)
-    const cx = root.position.x - sin(camYaw) * back,
-      cz = root.position.z + cos(camYaw) * back
+    const damping = 1 - Math.exp(-dt * 9)
+    focusDrop += ((hit?.focus ?? 0) - focusDrop) * damping
+    focusX = mix(focusX, root.position.x - x, hit ? damping : 1)
+    focusZ = mix(focusZ, root.position.z - z, hit ? damping : 1)
+    const focusY = root.position.y - (hit?.height ?? 0) + focusDrop + 0.93 - 0.31 * rolling
+    const cx = x + focusX - sin(camYaw) * back,
+      cz = z + focusZ + cos(camYaw) * back
     const cy = follow + 2.29 + sin(pitch) * distBack
     const menuH = portrait ? Math.max(12.8, 6.1 / camera.aspect) : Math.max(7.08, 9.5 / camera.aspect)
     const angle = mix(portrait ? 43 : 39, fov + 4.7 * sway, b)
@@ -770,6 +818,8 @@ export async function createView(renderer, world, options) {
     }
     updateMarkers?.(run, camera, t, playing && !meeting && !run.crash && !run.ride?.active && !run.ride?.down)
     animateThreats?.(run, playing && !meeting)
+    drawMischief(run, dt, t, state)
+    drawStars(run, t, camera, playing && !meeting)
     rings?.(run, t, playing)
     treasures?.update(run, t, playing, camera)
     traces(run, t)
@@ -791,25 +841,27 @@ export async function createView(renderer, world, options) {
     if (name === 'checkpoint' || name === 'feather') fx.puff(x, y + 2, z, 'star', 29)
     if (name === 'finish' || name === 'feather') fx.puff(x, y + 1.8, z, 'win', name === 'finish' ? 95 : 30)
     if (name === 'evade') fx.puff(x, y + 2, z, 'star', 16)
+    if (name === 'hurt') fx.puff(x, y + 2.08, z, 'hurt', motion.matches ? 3 : 14)
+    if (name === 'heal') fx.puff(x, y + 1.62, z, 'heal', motion.matches ? 4 : 18)
     if (name === 'crash') {
-      fx.puff(x, y + 0.78, z, 'dust', 24)
-      fx.puff(x, y + 1.65, z, 'prism', 21)
+      fx.puff(x, y + 0.78, z, 'dust', motion.matches ? 4 : 17)
     }
     if (name === 'remount') fx.puff(x, y + 0.15, z, 'dust', 11)
-    if (name === 'spill') fx.puff(x, y + 1.1, z, 'dust', 31)
-    if (name === 'fail') fx.puff(x, y + 1.3, z, 'star', 21)
+    if (name === 'spill') fx.puff(x, y + 1.1, z, 'dust', motion.matches ? 4 : 17)
+    if (name === 'fail') fx.puff(x, y + 1.3, z, 'star', motion.matches ? 3 : 12)
     if (name === 'transfer') old.quaternion.copy(seed.quaternion)
     if (name === 'reset' || name === 'respawn') {
       inFlight = run.wing ? 1 : 0
       fx.clear()
       seed.quaternion.identity()
+      seedSpin.identity()
       wheelAngle = 0
       trail.length = 0
       animX = x
       animZ = z
       lastGround = y
       follow = y
-      tilt = sway = 0
+      focusX = focusZ = focusDrop = tilt = sway = 0
     }
   }
   // Release the old world's GPU buffers when switching scenes, including shared texture maps.
@@ -828,9 +880,10 @@ export async function createView(renderer, world, options) {
           }
       })
     for (const resource of resources) resource.dispose()
+    rings?.dispose()
     sun.shadow.dispose()
     scene.clear()
     renderer.renderLists.dispose()
   }
-  return { draw, event, dispose, setFood, setBird }
+  return { draw, event, dispose, setFood, setBird, setAccessory }
 }

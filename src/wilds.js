@@ -1,5 +1,6 @@
 import { timberLead } from './limbs.js'
 import { isTimber, wildTrees } from './wilds-timber.js'
+import { plantLandmarks } from './wilds-landmarks.js'
 // A single connected, walkable valley. Coordinates are metres. Rows describe
 // the bends, clearings and crossings; secondary trails below are genuine forks.
 const regions = [
@@ -200,7 +201,15 @@ function link(a, b, fork = false) {
               : fork
                 ? 12
                 : 21
+    // Continue a flat end board inland as far as the outside corners
+    // need to reach each round bank. A transfer gap has no bank there.
+    const apron = (island, distance) =>
+      distance > island.r
+        ? 0
+        : Math.max(0, distance - Math.sqrt(Math.max(0, island.r ** 2 - (width / 2) ** 2)) + 0.05)
     bridges.push({
+      startApron: apron(a, from),
+      endApron: apron(b, len - to),
       x1: p.x,
       z1: p.z,
       y1: p.y,
@@ -293,7 +302,7 @@ for (const n of nodes) {
     if (vectors.some(([x, z]) => x * u + z * v > 0 && Math.abs(u * z - v * x) < Math.min(8.53, n.r * 0.54)))
       continue
     if ((n.kind === 'start' && v > 0) || (n.kind === 'end' && v > 0 && Math.abs(u) < 7)) continue
-    solids.push({ x: n.x + u, z: n.z + v, r: 1.48, tree: isTimber(n.zone, j) })
+    if (isTimber(n.zone, j)) solids.push({ x: n.x + u, z: n.z + v, r: 1.48, tree: true })
     n.rim.push({ i: j, a, d, u, v })
   }
 }
@@ -313,3 +322,4 @@ export const wildMap = {
 }
 
 wildMap.trees = wildTrees(wildMap)
+plantLandmarks(wildMap)

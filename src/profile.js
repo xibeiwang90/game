@@ -115,7 +115,7 @@ function guestData() {
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i)
       if (
-        /^(macaw-world|parrot-team|parrot-journal|parrot-treasure-v1|(?:parrot-(?:long-walk-v1|sky-v1|openscore|voyages|adventure|dodge-v1)|macaw-3d-explorer)-(?:1|forest|home|island|snow))$/.test(
+        /^(macaw-world|parrot-team|parrot-journal|parrot-treasure-v1|parrot-shop-v1|(?:parrot-(?:long-walk-v1|sky-v1|openscore|voyages|adventure|dodge-v1)|macaw-3d-explorer)-(?:1|forest|home|island|snow))$/.test(
           key,
         )
       )

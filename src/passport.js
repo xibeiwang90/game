@@ -7,6 +7,7 @@ import { destination } from './journeys.js'
 import { sprintCup } from './trials.js'
 import { resumeData } from './atlas.js'
 import { treasureStats } from './score.js'
+import { wardrobe } from './purse.js'
 
 const $ = (id) => document.getElementById(id)
 const pressed = (id, b) => $(id).setAttribute('aria-pressed', String(b))
@@ -173,6 +174,9 @@ export function passport({ game, bind, setMode, mode, go }) {
     setMode('profile')
     $('passportPhoto').querySelector('img').src = portraits[team.bird]
     const stats = treasureStats()
+    const wallet = wardrobe()
+    $('profileBalance').textContent = wallet.coins.toLocaleString('zh-CN')
+    $('profileRounds').textContent = wallet.rounds.toLocaleString('zh-CN') + ' 局'
     $('pointTotal').textContent = stats.points.toLocaleString('zh-CN')
     $('treasureTotal').textContent = stats.found + ' / ' + stats.total
     $('rank').querySelector('b').textContent = levelTag(b)
@@ -196,13 +200,13 @@ export function passport({ game, bind, setMode, mode, go }) {
       : account.user
         ? '切换账号'
         : '登录' + scope + '账号'
-    const points = treasureStats().points
+    const points = wardrobe().coins
     $('authHint').textContent = account.user
       ? '当前玩家 · ' + account.user
       : !value
         ? '登录后自动读取进度、积分和宝藏。'
         : points
-          ? '勾选下方选项，可带上游客的 ' + points + ' 分和进度。'
+          ? '勾选下方选项，带上衣橱、进度和 ' + points + ' 积分。'
           : '每位玩家都有独立的进度和积分。'
     $('backProfile').textContent = account.user ? '返回我的档案' : '返回游客档案'
     $('submitLogin').textContent = value ? '注册并登录' : account.user ? '切换账号' : '登录'

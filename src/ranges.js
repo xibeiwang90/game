@@ -23,6 +23,8 @@ export function rangeOf(w) {
     transfers: [],
     feathers: [],
     ...data,
+    // A solid gate must leave room for charged jumps over the first animal.
+    rings: data.rings.map((p, i) => (i === 0 ? { ...p, z: -20, y: 14 } : p)),
     open: true,
     bounds,
     bridgeName: base.bridgeName,

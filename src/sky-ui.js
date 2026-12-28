@@ -1,8 +1,10 @@
 import { storage } from './profile.js'
 import { treasureStats } from './score.js'
-import { canSoar, chest } from './soar.js'
+import { flightControl, chest } from './soar.js'
+import { LAUNCH_COST, SEED_BOOST, savedStamina } from './endurance.js'
+import { enduranceHud } from './endurance-ui.js'
 import { ground } from './course.js'
-import { hitWood } from './timber-collision.js'
+import { hitWood, occupied } from './timber-collision.js'
 import { chart as terrainChart } from './minimap.js'
 
 const $ = (id) => document.getElementById(id)
@@ -16,11 +18,11 @@ function saved(w) {
 }
 export function saveSky(w, r) {
   if (!w.map.open) return
-  if (!r) {
+  if (!r || r.vitals?.out) {
     storage.removeItem(key(w))
     return
   }
-  if (!r.started) return
+  if (!r.started && !r.pointId) return
   // Resume in the air if the player left in mid-flight. Ground saves are
   // always a safe checkpoint, never a half-completed roll or a collision.
   let at = r.checkpoint
@@ -32,14 +34,21 @@ export function saveSky(w, r) {
       !r.spin &&
       r.land &&
       !r.recovery &&
-      !hitWood(r.wood, r.x, r.y, r.z, 3.5, 0.07))
+      !hitWood(r.wood, r.x, r.y, r.z, 3.5, 0.07) &&
+      !occupied(r, r.x, r.y, r.z))
   )
     at = { x: r.x, y: r.y, z: r.z, heading: r.heading, wing: !!r.wing }
   storage.setItem(
     key(w),
     JSON.stringify({
+      pointId: r.pointId,
+      stamina: r.stamina,
+      stalled: r.wing?.stalled,
+      landing: r.wing?.landing,
       rings: [...r.rings],
       picked: [...r.picked],
+      shieldCharge: r.mischief?.charge,
+      vitality: r.vitals?.saved,
       at,
       focus: r.focus,
       checkpoint: r.checkpoint,
@@ -52,6 +61,21 @@ export function resumeSky(w, r) {
   const data = saved(w)
   if (!data) return false
   const { at, checkpoint: cp } = data
+  r.pointId = data.pointId
+  r.stamina = savedStamina(data.stamina)
+  r.rings = new Set(data.rings.filter((i) => Number.isInteger(i) && w.map.rings[i]))
+  r.focus =
+    w.map.rings[data.focus] && !r.rings.has(data.focus)
+      ? data.focus
+      : w.map.rings.findIndex((p, i) => !r.rings.has(i))
+  // A previous build may have saved the player inside a newly solid rim
+  // or support. Restore credit first, then validate the saved body pose.
+  const clear = (p) => {
+    const land = ground(p.x, p.z, w.map)
+    if (land && p.y < land.y - 0.001) return false
+    const pose = p.wing ? { ...r, land, wing: { age: 1 } } : r
+    return !hitWood(r.wood, p.x, p.y, p.z) && !occupied(pose, p.x, p.y, p.z)
+  }
   const valid = (p) =>
     p &&
     [p.x, p.y, p.z, p.heading].every(Number.isFinite) &&
@@ -61,7 +85,7 @@ export function resumeSky(w, r) {
     p.z <= w.map.bounds.far &&
     p.y >= -2 &&
     p.y < w.map.ceiling &&
-    !hitWood(r.wood, p.x, p.y, p.z, 3.4)
+    clear(p)
   const onGround = (p) => valid(p) && Math.abs(ground(p.x, p.z, w.map)?.y - p.y) < 0.1
   if (onGround(cp)) r.checkpoint = { x: cp.x, y: cp.y, z: cp.z, id: cp.id, heading: cp.heading }
   const pos = (at?.wing ? valid(at) : onGround(at)) ? at : r.checkpoint
@@ -73,14 +97,20 @@ export function resumeSky(w, r) {
   r.lastFloor = r.land?.y ?? r.checkpoint.y
   if (pos.wing) {
     r.air = true
-    r.wing = { age: 1, lift: 0, trim: null, landing: false, base: r.lastFloor }
+    r.wing = {
+      age: 1,
+      lift: 0,
+      trim: null,
+      landing: !r.stamina || data.landing === true,
+      base: r.lastFloor,
+      exhausted: !r.stamina,
+      stalled: !r.stamina && Number.isFinite(data.stalled) ? Math.max(0, data.stalled) : 0,
+    }
   }
-  r.rings = new Set(data.rings.filter((i) => Number.isInteger(i) && w.map.rings[i]))
+  if (r.mischief && Number.isInteger(data.shieldCharge))
+    r.mischief.charge = Math.max(0, Math.min(8, data.shieldCharge))
+  r.vitals?.restore(data.vitality)
   r.picked = new Set(data.picked.filter((i) => Number.isInteger(i) && w.map.seeds[i]))
-  r.focus =
-    w.map.rings[data.focus] && !r.rings.has(data.focus)
-      ? data.focus
-      : w.map.rings.findIndex((p, i) => !r.rings.has(i))
   r.ride.spills = Number.isSafeInteger(data.spills) ? data.spills : 0
   r.age = Number.isFinite(data.age) ? data.age : 0
   r.intro = 2
@@ -98,7 +128,11 @@ export function setupSky(w) {
     ? '<b>地面和空中</b>长按跳跃蓄力，松手跳得更高。起飞后跳跃和翻滚改为升降。'
     : '<b>地面和空中</b>按住空格蓄力，松开起跳，J 翻滚。飞行时空格上升、J 下降。'
   $('routeHelp').textContent =
-    '大地图里可随时从地面起飞，任选方向穿越风环。' +
+    '耐力达到 ' +
+    LAUNCH_COST +
+    '% 可起飞。走动恢复，吃麻籽 +' +
+    SEED_BOOST +
+    '%，耗尽会滑翔。' +
     (touch
       ? '点起飞，长按上升或下降，再点落地。点导航对准风环。'
       : 'K 起飞或落地，空格上升，J 下降。C 对准风环、辅助调高，M 选目的地。')
@@ -107,23 +141,32 @@ export function setupSky(w) {
 export function skyHud(r, look) {
   const map = r.map,
     air = !!r.wing,
-    flying = air || canSoar(r)
+    flying = air || flightControl(r)
+  const gliding = !!r.wing?.exhausted
+  const resting = !air && r.stamina < LAUNCH_COST
+  enduranceHud(r)
   const button = $('takeoff')
   button.hidden = !flying
-  const verb = air ? (r.wing.landing ? '平飞' : '落地') : '起飞'
+  const verb = gliding ? '滑翔' : resting ? '回力中' : air ? (r.wing.landing ? '平飞' : '落地') : '起飞'
+  button.classList.toggle('fatigued', resting || gliding)
   if (button.lastElementChild.textContent !== verb) button.lastElementChild.textContent = verb
   if (document.body.dataset.air !== String(air)) {
     document.body.dataset.air = String(air)
-    $('jump').lastChild.textContent = air ? '上升' : '跳跃'
     $('roll').lastChild.textContent = air ? '下降' : '翻滚'
   }
+  const jumpLabel = gliding ? '滑翔' : air ? '上升' : '跳跃'
+  if ($('jump').lastChild.textContent !== jumpLabel) $('jump').lastChild.textContent = jumpLabel
+  $('jump').classList.toggle('fatigued', gliding)
   if (air) {
     $('guide').hidden = true
     $('balance').hidden = true
-    $('airHelp').textContent =
-      (map.open
-        ? '高度 ' + Math.round(r.y + chest) + ' m'
-        : '展翅 ' + Math.max(0, 4.8 - r.wing.age).toFixed(1) + ' 秒') + (touch ? '' : '　空格 ↑　J ↓')
+    $('airHelp').textContent = gliding
+      ? touch
+        ? '滑翔 · 转向'
+        : '滑翔中 · 转向找落脚点'
+      : (map.open
+          ? '高度 ' + Math.round(r.y + chest) + ' m'
+          : '展翅 ' + Math.max(0, 4.8 - r.wing.age).toFixed(1) + ' 秒') + (touch ? '' : '　空格 ↑　J ↓')
   }
   $('airHelp').hidden = !air
   if (!map.open) return
@@ -140,16 +183,21 @@ export function skyHud(r, look) {
   const degrees = Math.round(((Math.atan2(dx, -dz) - look.yaw) * 180) / Math.PI)
   $('needle').style.transform = 'rotate(' + degrees + 'deg)'
   const distance = Math.round(Math.hypot(dx, dz))
-  const hint = !air
-    ? touch
-      ? '点起飞'
-      : 'K 起飞'
-    : Math.abs(dy) < 2
-      ? '平飞'
-      : (dy > 0 ? '↑ ' : '↓ ') + Math.round(Math.abs(dy)) + 'm'
+  const hint = gliding
+    ? '找陆地'
+    : resting
+      ? '走动恢复'
+      : !air
+        ? touch
+          ? '点起飞'
+          : 'K 起飞'
+        : Math.abs(dy) < 2
+          ? '平飞'
+          : (dy > 0 ? '↑ ' : '↓ ') + Math.round(Math.abs(dy)) + 'm'
+  const safe = $('trouble').hidden
   $('navigate').querySelector('span').textContent =
-    (next.name || '风环 ' + (r.focus + 1)) + ' · ' + distance + 'm　' + hint
-  $('navigate').classList.toggle('now', distance < 20)
+    (next.name || '风环 ' + (r.focus + 1)) + ' · ' + distance + 'm' + (safe ? '　' + hint : '')
+  $('navigate').classList.toggle('now', safe && distance < 20)
 }
 
 export function chartSky(w, r) {

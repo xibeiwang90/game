@@ -295,6 +295,19 @@ export function createMap(canvas, world) {
         disk(c, dx * cs + dz * sn, dz * cs - dx * sn, 10, run.rings.has(i) ? '#0adfb2' : '#fff6d7', ink, 3)
       }
     }
+    if (run.vitals && run.vitals.stars < 4)
+      for (const p of run.vitals.items) {
+        if (run.vitals.taken.has(p.id)) continue
+        const dx = (p.x - run.x) * scale,
+          dz = (p.z - run.z) * scale
+        if (dx * dx + dz * dz > 164 ** 2) continue
+        const x = dx * cs + dz * sn,
+          y = dz * cs - dx * sn
+        disk(c, x, y, 13, '#ef4262', '#fff5c5', 3)
+        c.fillStyle = '#fff'
+        c.fillRect(x - 8, y - 2.6, 16, 5.2)
+        c.fillRect(x - 2.6, y - 8, 5.2, 16)
+      }
     const occupied = []
     for (const target of run.map.open
       ? run.target

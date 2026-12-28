@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { createGarden } from './garden.js'
+import { detourChest } from './scenery-bodies.js'
 import { createBridges } from './bridges.js'
 import { Craft, paintProp } from './voyage-art.js'
 import { tide, ocean } from './voyage-ocean.js'
@@ -132,9 +133,8 @@ export function oceanStage(scene, time, sunset, map) {
       }
     }
     if (o.kind === 'detour') {
-      const [{ h: a }, { h: b }] = o.trails
-      const heading = Math.atan2(sin(b) + sin(a), cos(b) + cos(a))
-      place(g, part('chest'), -sin(heading) * 4.8, 0, cos(heading) * 4.8, 1.55, PI - heading)
+      const { x, z, angle, scale } = detourChest(o)
+      place(g, part('chest'), x, 0, z, scale, angle)
     }
   }
 

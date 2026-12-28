@@ -1,3 +1,5 @@
+import { savedStamina } from './endurance.js'
+import { hoops, alongHoop } from './ring-collision.js'
 import { throughDoor } from './barriers.js'
 
 // Long routes keep navigation points separate from compulsory interactions.
@@ -165,10 +167,14 @@ export class Expedition {
   get saved() {
     const r = this.run
     return {
+      pointId: r.pointId,
+      stamina: r.stamina,
       next: this.next,
       ...(r.map.region ? { ride: r.ride.snapshot() } : {}),
       parts: this.parts,
       picked: [...r.picked],
+      ...(r.vitals ? { vitality: r.vitals.saved } : {}),
+      ...(r.mischief ? { shieldCharge: r.mischief.charge } : {}),
       party: [...r.party],
       time: r.age,
       transfers: r.transfers,
@@ -182,12 +188,17 @@ export class Expedition {
     this.delivered = 0
     this.won.clear()
     this.ice = false
+    r.pointId = data.pointId
+    r.stamina = savedStamina(data.stamina)
     this.next = data.next
     this.parts = data.parts || 0
     for (let i = 1; i < this.next; i++) this.apply(this.route[i].kind, i)
     r.party = [...data.party]
     r.feathers = new Set(r.party)
     r.picked = new Set(data.picked)
+    r.vitals?.restore(data.vitality)
+    if (r.mischief && Number.isInteger(data.shieldCharge))
+      r.mischief.charge = Math.max(0, Math.min(8, data.shieldCharge))
     r.transfers = data.transfers
     r.age = data.time
     r.deaths = data.deaths
@@ -282,12 +293,15 @@ export class Expedition {
       return
     }
     if (d > 4.65 || (!r.wing && Math.abs(r.y - p.y) > 6.25)) return
-    if (k === 'jump' && (!r.air || r.y - p.y < 0.47 || (r.wing && d > 1.65))) return
+    if (k === 'jump') {
+      const h = hoops(r.map).jumps.get(this.next)
+      if (!r.air || r.y - p.y < 0.47 || Math.abs(alongHoop(h, r.x, r.z)) > 0.14) return
+      if (Math.hypot(d, r.y + (r.wing ? 2.29 : 1.7) - h.y) > h.radius - h.tube) return
+    }
     if (k === 'duck' || k === 'wind') {
       if (!r.spin || r.air || (r.map.trees ? d > 1.23 : !throughDoor(r, this.next))) return
     }
     if (k === 'slalom' && d > 3.45) return
-    if (r.map.trees && k === 'jump' && d > 1.23) return
     this.advance()
   }
 }

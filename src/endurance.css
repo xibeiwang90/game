@@ -1,0 +1,198 @@
+/* Keep the same speed/charge cluster on desktop. The small white notch
+   marks the minimum energy for a new take-off. */
+#stamina {
+  --wing-ink: #73ffe4;
+  --wing-end: #2de5d0;
+  position: absolute;
+  left: -2px;
+  bottom: calc(100% + 0.65em);
+  width: calc(100% + 4px);
+  color: white;
+  padding: 0.36em 0.65em 0.44em;
+  border: 2px solid #fff9df;
+  border-radius: 1.1em;
+  background: linear-gradient(#0d455aed, #042e44ed);
+  box-shadow: 0 3px #002e4866;
+  pointer-events: none;
+}
+#stamina[data-tone='low'] {
+  --wing-ink: #fff39c;
+  --wing-end: #ffac2b;
+}
+#stamina[data-tone='empty'] {
+  --wing-ink: #ffdabb;
+  --wing-end: #ff604b;
+  border-color: #ffb675;
+  background: #832f35f2;
+}
+.staminaText {
+  display: flex;
+  align-items: center;
+  gap: 0.2em;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.staminaText svg {
+  width: 1.2em;
+  height: 1.18em;
+  color: var(--wing-ink);
+}
+#staminaLabel {
+  font-size: 0.84em;
+}
+#staminaValue {
+  font:
+    900 1em/1 Arial,
+    sans-serif;
+  margin-left: auto;
+  color: var(--wing-ink);
+}
+.staminaTrack {
+  position: relative;
+  height: 0.38em;
+  overflow: hidden;
+  border-radius: 1em;
+  background: #001829c4;
+  margin-top: 0.27em;
+}
+#staminaFill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--wing-ink), var(--wing-end));
+  transform-origin: left;
+  border-radius: inherit;
+}
+.staminaTrack:after {
+  content: '';
+  position: absolute;
+  left: 20%;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: #fff;
+  box-shadow: 0 0 2px #123;
+}
+#staminaGain {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 0.4em);
+  translate: 0 -50%;
+  font:
+    900 0.96em/1 Arial,
+    sans-serif;
+  color: #003d42;
+  text-shadow: none;
+  background: #79ffcb;
+  border: 1.5px solid #f8fff3;
+  border-radius: 1em;
+  padding: 0.28em 0.46em;
+  box-shadow: 0 2px #04586685;
+}
+#stamina:has(#staminaGain:not([hidden])) {
+  border-color: #88ffb9;
+}
+body:not([data-long='true']) #staminaHelp,
+body:is([data-race='true'], [data-dodge='true'], [data-open='true']) #staminaHelp {
+  display: none;
+}
+body[data-air] #hud #takeoff.fatigued,
+#touch #jump.fatigued {
+  color: #e6edef;
+  background: linear-gradient(160deg, #678da0, #315c71 85%);
+  border-color: #d1e3eb;
+  box-shadow:
+    inset 0 0.2em #f4fdff21,
+    0 0.2em #153d58;
+}
+#jump.fatigued .airIcon {
+  rotate: 90deg;
+}
+@media (pointer: fine) {
+  #hud:has(#stamina:not([hidden])) #jumpMeter {
+    bottom: calc(100% + 5.3em);
+  }
+}
+@media (pointer: fine) and (max-width: 720px) and (orientation: landscape) {
+  #hud #takeoff {
+    top: calc(var(--gap) + var(--round) + 8px);
+  }
+}
+@media (pointer: fine) and (max-width: 640px) and (orientation: portrait) {
+  #hud:has(#stamina:not([hidden])) #jumpMeter {
+    bottom: -2px;
+    min-height: calc(100% + 4px);
+    background: #073c50;
+  }
+  #stamina {
+    bottom: calc(100% + 1.68em);
+  }
+}
+@media (pointer: fine) and (max-height: 640px) and (orientation: landscape) {
+  body[data-long='true'][data-air='true'] #hud #message {
+    bottom: calc(var(--gap) + 4.2em);
+    top: auto;
+  }
+}
+@media (pointer: coarse) {
+  #stamina {
+    bottom: calc(100% + 7px);
+    font-size: clamp(11px, 2.53vmin, 14px);
+    width: var(--stick-size);
+    padding: 0.32em 0.5em 0.42em;
+    border-width: 1.5px;
+  }
+  #staminaLabel {
+    font-size: 1em;
+  }
+  #staminaValue {
+    font-size: 1.05em;
+  }
+  #stamina:has(#staminaGain:not([hidden])) #staminaLabel {
+    display: none;
+  }
+  #staminaGain {
+    position: static;
+    translate: none;
+    background: none;
+    color: #abff8c;
+    border: 0;
+    padding: 0;
+    box-shadow: none;
+  }
+}
+/* On narrow phones the compass shares the row above the speedometer.
+   Use the clear space below the map button instead. */
+@media (pointer: coarse) and (orientation: portrait) and (max-width: 640px) {
+  #hud #stamina {
+    position: fixed;
+    left: var(--bag-left);
+    top: calc(var(--bag-top) + var(--bag-height) + 1.4 * var(--life-unit) + 69px);
+    bottom: auto;
+    width: 8.6em;
+  }
+}
+@media (pointer: coarse) and (orientation: portrait) and (max-width: 640px) and (max-height: 739px) {
+  #hud #stamina {
+    top: calc(var(--bag-top) + var(--bag-height) + 1.4 * var(--life-unit) + 66px);
+    padding-block: 0.18em 0.22em;
+  }
+}
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 350px) {
+  #stamina {
+    left: calc(100% + 10px);
+    bottom: 1px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #staminaGain {
+    animation: powerUp 0.29s ease-out;
+  }
+  @keyframes powerUp {
+    from {
+      scale: 0.76;
+      opacity: 0;
+    }
+    70% {
+      scale: 1.12;
+    }
+  }
+}

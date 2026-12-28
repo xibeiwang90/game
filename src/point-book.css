@@ -1,0 +1,254 @@
+#pointBook {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 1.18em 0.9em;
+  touch-action: pan-y;
+  scrollbar-color: #81c4b9 transparent;
+  scrollbar-width: thin;
+  color: #154d60;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+#pointBook * {
+  touch-action: pan-y;
+}
+.pointStats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.66em;
+  margin: 0.25em 0 1.04em;
+}
+.pointStats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.16em;
+  padding: 0.71em 1em;
+  border-radius: 1.02em;
+  background: linear-gradient(145deg, #ffe48a, #ffce65);
+  color: #7d410e;
+  box-shadow: inset 0 -0.19em #78390015;
+}
+.pointStats > div:nth-child(2) {
+  background: linear-gradient(145deg, #fee3d8, #ffc7b4);
+  color: #9d4136;
+}
+.pointStats > div:nth-child(3) {
+  background: linear-gradient(145deg, #d5f8d7, #a9e9ca);
+  color: #136553;
+}
+.pointStats > div:nth-child(4) {
+  background: linear-gradient(145deg, #dcf4ff, #afdef5);
+  color: #14577d;
+}
+.pointStats span,
+.pointAccount,
+.pointMigration {
+  font-size: 0.82em;
+  font-weight: 700;
+}
+.pointStats strong {
+  font:
+    900 1.7em/1.12 Arial,
+    sans-serif;
+  letter-spacing: -0.04em;
+}
+.pointHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0.35em 0.2em 0.5em;
+  gap: 0.5em;
+}
+.pointHead > strong {
+  white-space: nowrap;
+}
+.pointAccount {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.pointAccount,
+.pointMigration {
+  color: #557071;
+}
+.pointMigration {
+  line-height: 1.45;
+  margin-bottom: 0.52em;
+}
+#pointRows {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+#pointRows li {
+  display: grid;
+  grid-template-columns: 4.65em 1fr auto minmax(7.7em, auto);
+  align-items: center;
+  gap: 0.96em;
+  padding: 0.63em 0.95em 0.63em 0.6em;
+  margin-bottom: 0.5em;
+  background: #fffefa;
+  border-radius: 1em;
+  border: 1.5px solid #efe4bf;
+  box-shadow: 0 0.11em #b58a331c;
+}
+.pointScene {
+  position: relative;
+  width: 100%;
+  height: 3.04em;
+  border-radius: 0.74em;
+  background-size: cover;
+  background-position: center;
+  box-shadow: inset 0 0 0 1px #003b5717;
+}
+.pointScene img {
+  position: absolute;
+  right: -0.34em;
+  bottom: -0.2em;
+  width: 1.95em;
+  height: 1.95em;
+  object-fit: contain;
+  border-radius: 50%;
+  background: #fff6cf;
+  border: 0.13em solid white;
+  box-shadow: 0 1px 3px #13404c41;
+}
+.pointPlace > span,
+.pointState {
+  font-size: 0.77em;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.pointPlace > span {
+  margin-left: 0.64em;
+  color: #477177;
+}
+#pointRows small {
+  display: block;
+  font-size: 0.76em;
+  line-height: 1.35;
+  color: #627778;
+  font-weight: 600;
+  margin: 0.22em 0 0;
+}
+.pointState {
+  background: #ebf3f4;
+  color: #4a6a77;
+  padding: 0.34em 0.74em;
+  border-radius: 2em;
+}
+.pointState[data-state='won'] {
+  background: #d4f6df;
+  color: #117255;
+}
+.pointState[data-state='saved'] {
+  background: #dcf0ff;
+  color: #11608c;
+}
+.pointIn {
+  text-align: right;
+}
+.pointIn > strong {
+  font:
+    900 1.32em/1 Arial,
+    sans-serif;
+  color: #b4550c;
+}
+.pointEmpty {
+  text-align: center;
+  padding: 1.52em 0.4em;
+  line-height: 1.8;
+  color: #557278;
+  font-size: 0.91em;
+}
+.pointEmpty .bean {
+  display: inline-block;
+  font-size: 1.65em;
+}
+.pointEmpty strong {
+  display: block;
+  font-size: 1.3em;
+  margin: 0.35em 0;
+  color: #16566a;
+}
+#profileRecords,
+#overlay button.roundPoints {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.58em;
+  background: linear-gradient(#ffdf6b, #ffbf42);
+  color: #65350c;
+  font-weight: 800;
+  font-size: 1em;
+  border-radius: 1em;
+  padding: 0.52em 0.8em;
+  box-shadow: 0 0.17em #cb7e25;
+  white-space: nowrap;
+}
+#profileRecords {
+  flex: 1.6;
+}
+#profileRecords b,
+#overlay button.roundPoints span {
+  font-size: 0.88em;
+}
+#profileRounds {
+  font-size: 0.85em;
+  color: #794820;
+}
+#overlay button.roundPoints {
+  font-size: 0.9em;
+  margin: 0.64em auto;
+  padding-inline: 1.03em;
+}
+@media (max-width: 740px) {
+  #scoreRecap {
+    flex-wrap: wrap;
+  }
+  #profileRecords {
+    flex-basis: 100%;
+    padding: 0.38em;
+  }
+}
+@media (max-width: 600px) {
+  #pointBook {
+    padding: 0 0.76em;
+  }
+  .pointStats {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.52em;
+    margin-bottom: 0.72em;
+  }
+  .pointStats > div {
+    padding: 0.58em 0.84em;
+  }
+  .pointStats strong {
+    font-size: 1.48em;
+  }
+  #pointRows li {
+    grid-template-columns: 3.3em 1fr auto;
+    gap: 0.58em;
+    padding: 0.69em 0.5em;
+  }
+  .pointScene {
+    height: 3.3em;
+  }
+  .pointPlace > span {
+    display: block;
+    margin: 0;
+  }
+  #pointRows .pointState {
+    display: none;
+  }
+  .pointIn {
+    max-width: 6.4em;
+  }
+  .pointIn small {
+    white-space: normal;
+  }
+  .pointPlace > strong {
+    font-size: 0.93em;
+  }
+}

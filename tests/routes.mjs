@@ -16,6 +16,7 @@ export function plan(
   const steps = []
   const r = new Run(() => {}, w.map, { bird, food, story: true, long: true, variant, pace }),
     q = r.trip
+  r.beginAdventure(w.id)
   let heading = 0,
     moving = false,
     previous = '',
@@ -46,7 +47,7 @@ export function plan(
   }
   function check() {
     if (r.done) return
-    if (r.age - last > 36 || r.deaths > 0)
+    if (r.age - last > 36 || r.deaths > 0 || r.vitals?.out)
       throw Error(
         [
           w.id,
@@ -101,6 +102,11 @@ export function plan(
       if (a.style !== 'hand' && a.duration - a.time < 0.41 && !r.spin && !r.air)
         act(a.style === 'eagle' ? 'roll' : 'jump')
     }
+    const e = r.mischief?.event
+    if (e && !e.resolved && e.eta > 0 && !r.spin && !r.air) {
+      const hare = e.type === 'hare'
+      if (e.eta < (hare ? 0.41 : 0.5)) act(hare ? 'roll' : 'jump')
+    }
     if (r.nearby) {
       walk(false)
       const f = r.nearby
@@ -123,7 +129,7 @@ export function plan(
     }
     if (k === 'launch' && r.launchPad && d < 2.85) {
       walk(false)
-      act('jump')
+      if (!r.air) act('jump')
       wait(1)
       continue
     }

@@ -4,6 +4,7 @@ import { makeRaptor } from './raptor.js'
 import { makeLocal } from './locals.js'
 import { regions } from './waves.js'
 import { makeHand } from './grabber.js'
+import { lift } from './reaction.js'
 const { sin, cos, PI, abs } = Math
 const v = (...a) => new T.Vector3(...a)
 const mix = T.MathUtils.lerp
@@ -140,9 +141,6 @@ function indicator(group) {
     }
   }
 }
-function lift(t) {
-  return 1.66 * smooth((t - 0.11) / 0.31) * (1 - smooth((t - 0.48) / 0.41))
-}
 export function hunters(scene, region) {
   const models = {},
     mark = new T.Group()
@@ -165,8 +163,8 @@ export function hunters(scene, region) {
     mark.visible = false
     const a = r.ride?.attack
     if (!a || !playing) return
-    const left = a.duration - a.time,
-      t = a.time
+    const t = a.time + (r.vitals?.out && a.hit ? r.vitals.deadAge : 0),
+      left = a.duration - t
     mark.visible = !a.resolved
     if (mark.visible) outline(a, r, left)
     const face = Math.atan2(-a.ux, -a.uz)
@@ -223,18 +221,11 @@ export function hunters(scene, region) {
   }
 }
 
-// Rotate the wheel about its contact point. A falling bird separates from the
-// mount, gets its feet underneath it and hops back on, all in world space.
-export function leanRide(r, root, seed, feet, wheel) {
+// Fade the existing steering lean as the bird loses its footing.
+export function leanRide(r, root, seed, feet, wheel, weight = 0) {
   const ride = r.ride
   if (!ride || r.flight || r.done) return
-  const d = ride.down,
-    t = d?.age || 0,
-    grip = d?.reason === 'hand' || d?.reason === 'tentacle'
-  const side = d?.side || ride.side
-  const rise = smooth((t - 1.02) / 0.58)
-  const knock = d ? smooth((t - (grip ? 0.51 : 0)) / 0.41) * (1 - rise) : 0
-  const rock = d ? side * 1.48 * knock : ride.lean
+  const rock = ride.lean * (1 - weight)
   const u = cos(r.heading),
     v = sin(r.heading)
   const move = (o, l) => {
@@ -242,15 +233,10 @@ export function leanRide(r, root, seed, feet, wheel) {
     o.position.z += v * l
   }
   if (wheel) seed.rotation.x = rock
-  else if (d) seed.rotation.set(rock * 0.41, PI / 2 - r.heading, knock * 2, 'YXZ')
   const offset = sin(rock) * RADIUS
-  const up = grip ? lift(t) : 0
-  move(seed, offset - 0.89 * side * knock)
-  seed.position.y += up - (wheel ? 0.38 : 0.02) * knock
-  move(root, offset * 1.75 + side * knock * 1.24)
-  root.position.y += up - (1.02 * knock + 0.17 * (1 - cos(rock))) + 0.63 * sin(PI * rise)
-  root.rotation.x += d ? side * 1.26 * knock : rock * 0.76
-  root.rotation.y += knock * 0.48 * side
-  feet.visible = !d && abs(rock) < 0.35
+  move(seed, offset)
+  move(root, offset * 1.75)
+  root.rotation.x += rock * 0.76
+  feet.visible &&= abs(rock) < 0.35
   move(feet, 1.7 * offset)
 }

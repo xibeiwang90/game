@@ -1,6 +1,10 @@
-import { woodIndex, hitWood, crashCheck, startCrash, settle, rollFold } from './timber-collision.js'
+import { FULL, recoverStamina, eatSeed } from './endurance.js'
+import { Vitals } from './vitals.js'
+import { Mischief } from './mischief.js'
+import { woodIndex, hitWood, crashCheck, startCrash, settle, rollFold, occupied } from './timber-collision.js'
 import { barriersOf, posts, obstacleDistance, resolveBars } from './barriers.js'
 import { resolveProps } from './prop-impact.js'
+import { sceneryBodies } from './scenery-bodies.js'
 import { fly, toggleWings, visitRing } from './soar.js'
 import { Ride } from './evasion.js'
 import { stepSecrets } from './secrets.js'
@@ -20,32 +24,52 @@ export const WALK = 3.1,
 export const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 export const delta = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a))
 export const azimuth = (a, b) => Math.atan2(b.x - a.x, a.z - b.z)
+// Keep the visible upper surface where a deck and a bank overlap. The
+// approach boards continue horizontally at the height of their own shore.
+const deckTables = new WeakMap()
+function decks(bridges) {
+  let table = deckTables.get(bridges)
+  if (table && table.length === bridges.length) return table
+  table = bridges.map((b) => {
+    const dx = b.x2 - b.x1,
+      dz = b.z2 - b.z1
+    const length = Math.hypot(dx, dz)
+    return {
+      b,
+      length,
+      ux: dx / length,
+      uz: dz / length,
+      start: -(b.startApron || 0),
+      end: length + (b.endApron || 0),
+    }
+  })
+  deckTables.set(bridges, table)
+  return table
+}
 export function ground(x, z, map = original) {
-  const { islands, bridges } = map
-  for (const i of islands) {
+  let surface = null
+  for (const i of map.islands) {
+    if (surface && i.y <= surface.y) continue
     if (
       i.w
         ? Math.abs(x - i.x) <= i.w / 2 && Math.abs(z - i.z) <= i.d / 2
         : (x - i.x) ** 2 + (z - i.z) ** 2 <= i.r ** 2
     )
-      return i
+      surface = i
   }
-  for (const b of bridges) {
-    const dx = b.x2 - b.x1,
-      dz = b.z2 - b.z1
-    const t = ((x - b.x1) * dx + (z - b.z1) * dz) / (dx * dx + dz * dz)
-    if (t < 0 || t > 1) continue
-    const lateral = ((x - b.x1) * dz - (z - b.z1) * dx) / Math.hypot(dx, dz)
-    if (Math.abs(lateral) < b.width * 0.5 + 0.04)
-      return {
-        id: 'pier',
-        name: b.name || map.bridgeName || '海风栈桥',
-        y: b.y1 + (b.y2 - b.y1) * t,
-        bridge: b,
-        lateral,
-      }
+  for (const { b, length, ux, uz, start, end } of decks(map.bridges)) {
+    if (!length || (surface && b.y1 <= surface.y && b.y2 <= surface.y)) continue
+    const dx = x - b.x1,
+      dz = z - b.z1
+    const along = dx * ux + dz * uz
+    if (along < start - 1e-7 || along > end + 1e-7) continue
+    const lateral = dx * uz - dz * ux
+    if (Math.abs(lateral) >= b.width * 0.5 + 0.04) continue
+    const y = b.y1 + (b.y2 - b.y1) * clamp(along / length)
+    if (!surface || y > surface.y + 1e-7)
+      surface = { id: 'pier', name: b.name || map.bridgeName || '海风栈桥', y, bridge: b, lateral }
   }
-  return null
+  return surface
 }
 export const padsOf = ({ transfers }) =>
   transfers.flatMap(({ p, q, a, b }, i) => [
@@ -86,17 +110,22 @@ export class Run {
   }
   reset(map = this.map) {
     this.map = map
+    this.pointId = null
+    this.stamina = FULL
+    this.energized = this.seedGain = 0
+    this.mischief = this.vitals = null
     this.wing = null
     this.rings = new Set()
     this.foundSecrets = new Set()
     this.focus = 0
     this.pads = padsOf(map)
     this.barriers = barriersOf(map)
-    this.solids = mapSolids(map, this.barriers)
+    const scenery = sceneryBodies(map)
+    this.solids = mapSolids(map, this.barriers).concat(scenery.solids)
     this.wood = woodIndex(map)
     this.crash = this.lastSafe = null
     this.impactGrace = 0
-    this.boxes = map.boxes || []
+    this.boxes = (map.boxes || []).concat(scenery.boxes)
     this.x = 0
     this.y = 0
     this.z = 2.8
@@ -139,6 +168,11 @@ export class Run {
       this.intro = 1
     }
     this.ride = map.open || map.region || map.dodge || this.options.balance ? new Ride(this) : null
+  }
+  beginAdventure(id) {
+    if (this.map.race || this.map.dodge) return
+    this.mischief = new Mischief(id)
+    this.vitals = new Vitals(this, ground)
   }
   get nearby() {
     if (
@@ -199,8 +233,6 @@ export class Run {
     )
       return
     const {
-      solids,
-      boxes,
       map: { obstacles },
     } = this
     if (land.id !== this.checkpoint.id) {
@@ -210,9 +242,7 @@ export class Run {
       for (let ahead = d > land.r * 0.47 ? 1.1 : 0; ahead < d; ahead += 0.6) {
         const pos = { x: this.x + ahead * Math.sin(toward), z: this.z - ahead * Math.cos(toward) }
         if (hitWood(this.wood, pos.x, land.y, pos.z, 3.6, 0.17)) continue
-        if (boxes.some((b) => Math.abs(b.x - pos.x) < b.w / 2 + 0.8 && Math.abs(b.z - pos.z) < b.d / 2 + 0.8))
-          continue
-        if (solids.some((s) => dist(pos, s) < s.r + 0.28)) continue
+        if (occupied(this, pos.x, land.y, pos.z, 0.28)) continue
         if (
           obstacles.some((o) => {
             const { along, over } = obstacleDistance(pos, o)
@@ -223,7 +253,11 @@ export class Run {
         Object.assign(landing, pos)
         break
       }
-      if (!hitWood(this.wood, landing.x, landing.y, landing.z, 3.55, 0.08)) this.checkpoint = landing
+      if (
+        !hitWood(this.wood, landing.x, landing.y, landing.z, 3.55, 0.08) &&
+        !occupied(this, landing.x, landing.y, landing.z, 0.07)
+      )
+        this.checkpoint = landing
     }
   }
   get charging() {
@@ -247,6 +281,7 @@ export class Run {
   }
   beginJump() {
     if (
+      this.vitals?.out ||
       this.charging ||
       this.wing ||
       this.done ||
@@ -274,7 +309,16 @@ export class Run {
     if (!this.spin && (!this.air || this.coyote > 0)) this.press('jump', power)
   }
   press(key, power = 0) {
-    if (this.done || this.crash || this.ride?.down || this.fall || this.flight || this.recovery > 0) return
+    if (
+      this.done ||
+      this.vitals?.out ||
+      this.crash ||
+      this.ride?.down ||
+      this.fall ||
+      this.flight ||
+      this.recovery > 0
+    )
+      return
     if (key === 'fly') {
       toggleWings(this)
       return
@@ -316,6 +360,9 @@ export class Run {
         this.emit('transfer')
         return
       }
+      // A restored position at the shore can be a few cm below the ramp.
+      // Start the jump on the same surface the next physics tick will use.
+      if (!this.air && this.land) this.y = Math.max(this.y, this.land.y)
       this.vy = this.jumpSpeed(power)
       this.air = true
       this.coyote = 0
@@ -361,16 +408,21 @@ export class Run {
     this.emit('respawn')
   }
   collect() {
+    if (this.vitals?.out || this.done) return
+    this.vitals?.collect(this)
     const { seeds, feathers, exit } = this.map
     const magnet = this.options.bird === 'lovebird' ? 2.65 : 1.22
-    for (const p of seeds) {
-      if (Math.abs(this.x - p.x) > magnet || Math.abs(this.z - p.z) > magnet || this.picked.has(p.id))
-        continue
-      if (Math.abs(this.y + 1.7 - p.y) < 1.62 && dist(this, p) < magnet) {
-        this.picked.add(p.id)
-        this.emit('pickup', p)
+    if (!this.mischief?.jam)
+      for (const p of seeds) {
+        if (Math.abs(this.x - p.x) > magnet || Math.abs(this.z - p.z) > magnet || this.picked.has(p.id))
+          continue
+        if (Math.abs(this.y + 1.7 - p.y) < 1.62 && dist(this, p) < magnet) {
+          this.picked.add(p.id)
+          eatSeed(this)
+          this.mischief?.pickup()
+          this.emit('pickup', p)
+        }
       }
-    }
     if (this.map.open) {
       visitRing(this)
       stepSecrets(this)
@@ -397,12 +449,23 @@ export class Run {
   }
   collide(dt, ox, oy, oz) {
     this.blocked = null
-    const bottom = this.air && !this.wing ? Math.min(this.y, this.y + (this.vy - dt * GRAVITY) * dt) : this.y
-    const impact = resolveProps(this, bottom) || resolveBars(this, bottom, 3.4 - 0.63 * rollFold(this.spin))
+    const nextY = this.air && !this.wing ? this.y + (this.vy - dt * GRAVITY) * dt : this.y
+    const bottom = Math.min(this.y, nextY)
+    const height = 3.4 - 0.63 * rollFold(this.spin)
+    const impact =
+      resolveProps(this, bottom, Math.max(this.y, nextY) + height, oy + height) ||
+      resolveBars(this, bottom, height, Math.max(this.y, nextY) + height, oy + height)
     if (impact) return startCrash(this, ground, ox, oy, oz, impact)
   }
   tick(dt, input = {}) {
     if (this.done) return
+    this.vitals?.step(dt)
+    if (this.vitals?.out) return
+    if (this.energized) this.energized = Math.max(0,this.energized-dt)
+    this.move(dt, input)
+    if (!this.done && !this.vitals?.out) this.mischief?.step(this, dt, ground)
+  }
+  move(dt, input) {
     this.intro += dt
     if (this.started) this.age += dt
     if (settle(this, ground, dt) || this.ride?.recover(dt)) return
@@ -522,7 +585,16 @@ export class Run {
     this.speed = Math.hypot(this.vx, this.vz)
     const lean = clamp(turn * 0.6 + (input.side || 0) * 0.24, -0.47, 0.47) * clamp(this.speed / 4)
     this.bank = approach(this.bank, lean, dt * 2.45)
-    const land = ground(this.x, this.z, this.map)
+    let land = ground(this.x, this.z, this.map)
+    // A higher ledge reached from below blocks side entry. Keep climbing
+    // or falling on the near side instead of snapping up through its face.
+    if (land && land.y > oy + 0.5) {
+      this.x = ox
+      this.z = oz
+      this.speed = this.vx = this.vz = 0
+      this.blocked = 'bank'
+      land = ground(ox, oz, this.map)
+    }
     this.land = land
     if (!this.air && (!land || this.y - land.y > 0.5)) {
       this.air = true
@@ -537,7 +609,11 @@ export class Run {
       const from = this.y
       this.vy -= dt * GRAVITY
       this.y += this.vy * dt
-      if (land && this.vy <= 0 && this.y <= land.y && from >= land.y - 0.29) {
+      // A steep deck can rise faster than a jump. Its height at the end
+      // of this step, not the sign of world-space vy, determines contact.
+      if (land && this.y <= land.y && from >= land.y - 0.5) {
+        this.y = land.y
+        this.lastFloor = land.y
         this.air = false
         this.vy = 0
         this.stomp = 1
@@ -551,9 +627,10 @@ export class Run {
           this.hopTime = this.pending = 0
           this.emit('jump')
         }
-      } else if (this.y < -3.38 || ((this.map.open || this.trip) && this.y < this.lastFloor - 5)) {
+      } else if (!land && (this.y < -3.38 || ((this.map.open || this.trip) && this.y < this.lastFloor - 5))) {
         this.fall = 0.001
         this.deaths++
+        this.vitals?.damage(this, 'fall')
         this.emit('fail')
         return
       }
@@ -564,6 +641,7 @@ export class Run {
     }
     if (crashCheck(this, ground, ox, oy, oz)) return
     if (!this.air && this.land) {
+      recoverStamina(this,dt)
       this.save(this.land)
       if (!this.spin && this.pending > 0) this.press('jump')
     }

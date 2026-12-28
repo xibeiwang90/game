@@ -1,5 +1,5 @@
 import { forestOcclusion } from './forest-timber.js'
-import { ranges, isTimber, clearingTrees, walkwayTrees, farGrove } from './wilds-timber.js'
+import { ranges, clearingTrees, walkwayTrees, farGrove } from './wilds-timber.js'
 import * as T from 'three'
 import { Brush, oldOak, mushroom, sprouts } from './forest-woodland.js'
 import { stream, random } from './forest-ground.js'
@@ -47,32 +47,31 @@ function tone(x, z) {
     0.91 + 0.124 * sin(x * 0.72 + z * 0.35) + 0.064 * sin(z * 1.87 - x * 0.46) + 0.032 * cos(7 * x + 5 * z)
   )
 }
-function stone(b, x, y, z, r, zone, rng) {
-  if (zone === 4) {
-    for (let i = 0; i < 5; i++) {
-      const h = (1 + rng() * 2.8) * r,
-        d = r * (0.2 + rng() * 0.52),
-        ink = [0x4beaea, 0x5776f8, 0xbe6dff, 0x60acff][i % 4]
+function landmarks(b, owner, rng) {
+  const { zone } = owner
+  for (const { type, x, y, z, s: r, tone } of owner.landmarks) {
+    if (type === 'crystal') {
+      const { height: h, ink } = tone
       b.shape(
-        x + (rng() - 0.5) * 2 * r,
+        x,
         y,
-        z + (rng() - 0.5) * r * 2,
+        z,
         [
-          [0, d, 0x2f3477],
-          [h * 0.81, d * 0.87, ink, 1.7],
+          [0, r, 0x2f3477],
+          [h * 0.81, r * 0.87, ink, 1.7],
           [h, 0.01, 0xc6ffff, 2.15],
         ],
         6,
       )
-    }
-  } else {
-    b.ball(x, y - 0.15 * r, z, r, 0.74 * r, r * 0.86, zone === 2 ? 0x639095 : 0x7a725a, 1, x, 0.19)
-    b.ball(x, y + 0.35 * r, z, 0.93 * r, 0.41 * r, 0.84 * r, ranges[zone][0], 0, z, 0.12)
+    } else if (type === 'rock') {
+      b.ball(x, y - 0.15 * r, z, r, 0.74 * r, r * 0.86, zone === 2 ? 0x639095 : 0x7a725a, 1, x, 0.19)
+      b.ball(x, y + 0.35 * r, z, 0.93 * r, 0.41 * r, 0.84 * r, ranges[zone][0], 0, z, 0.12)
+    } else mushroom(b, x, y, z, r, zone === 10 ? 0x6d9cff : ranges[zone][2], rng)
   }
 }
 function clearing(n, group, material, rng, trees, plant) {
   const { x, y, z, zone, r } = n,
-    [moss, trail, flower] = ranges[zone]
+    [moss, trail] = ranges[zone]
   const soil = new Brush(),
     b = new Brush(),
     exits = n.vectors || []
@@ -106,10 +105,8 @@ function clearing(n, group, material, rng, trees, plant) {
   }
   group.add(finishGround(soil, material))
   if (n.small) return
-  for (const { i, a, d, u, v } of n.rim) {
-    const s = 0.86 + rng() * 0.7
-    if ([2, 4, 7].includes(zone)) stone(b, x + u, y, z + v, s * 1.9, zone, rng)
-    else if (!isTimber(zone, i)) mushroom(b, x + u, y, z + v, s * 3.04, zone === 10 ? 0x6d9cff : flower, rng)
+  landmarks(b, n, rng)
+  for (const { a, d } of n.rim) {
     for (let j = 0; j < 4; j++) {
       const k = a - 0.19 + j * 0.124
       b.ball(
@@ -137,14 +134,14 @@ function walkway(e, g, material, rng, trees) {
     w = width / 2
   const [moss, trail, flower] = ranges[zone]
   const at = (t, l = 0, h = 0) =>
-    vec(x1 + t * ux + l * uz, y1 + ((y2 - y1) * t) / len + h, z1 + t * uz - l * ux)
+    vec(x1 + t * ux + l * uz, y1 + (y2 - y1) * clamp(t / len) + h, z1 + t * uz - l * ux)
   const soil = new Brush(),
     deco = new Brush(),
     n = ceil(len / (wood ? 1.53 : 1.14))
   const lanes = wood ? 4 : 20
   let prev
-  for (let i = 0; i <= n; i++) {
-    const t = (len * i) / n,
+  for (let i = e.startApron ? -1 : 0; i <= n + (e.endApron ? 1 : 0); i++) {
+    const t = i < 0 ? -e.startApron : i > n ? len + e.endApron : (len * i) / n,
       row = []
     for (let j = -2; j <= lanes + 2; j++) {
       const outside = max(-j, j - lanes, 0)
@@ -186,13 +183,6 @@ function walkway(e, g, material, rng, trees) {
         if (previous) deco.branch(previous, q, 0.077, 0.077, 0xd48b40)
         previous = q
         continue
-      }
-      const p = at(t, side * (w - 1.23))
-      if (zone === 4) stone(deco, p.x, p.y, p.z, 1.2 + rng() * 1.5, zone, rng)
-      else if (zone === 3 || zone === 0 || zone === 11) {
-        mushroom(deco, p.x - side * uz * 2, p.y, p.z + side * ux * 2, 1 + rng() * 2.4, flower, rng)
-      } else if (zone === 2) {
-        stone(deco, p.x, p.y, p.z, 2.44, zone, rng)
       }
       const u = at(t, side * (w - 2.5))
       deco.ball(u.x, u.y, u.z, 1.57, 1.2, 1.41, zone === 4 ? 0x563886 : 0x669627, 0, t)
@@ -238,10 +228,10 @@ function walkway(e, g, material, rng, trees) {
       }
     }
   }
+  landmarks(deco, e, rng)
   if (zone === 2) {
     const p = at(len / 2, -w - 6),
       d = vec(ux, 0, uz)
-    stone(deco, p.x, p.y + 2, p.z, 9, zone, rng)
     for (let i = 0; i < 12; i++) {
       const x = p.x + (i - 6) * 0.62 * d.x + uz * 6,
         z = p.z + (i - 6) * 0.62 * d.z - ux * 6

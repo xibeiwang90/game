@@ -1,0 +1,241 @@
+/* Both thumbs stay on the same controls in flight. The camera uses the clear
+   area between them. Keep the pad edges clear of notches and home gestures. */
+@media (pointer: coarse) {
+  #hud {
+    --pad-bottom: max(clamp(20px, 4.8vmin, 42px), env(safe-area-inset-bottom) + 12px);
+    --pad-left: max(5vw, env(safe-area-inset-left) + 14px);
+    --pad-right: max(5vw, env(safe-area-inset-right) + 14px);
+    --stick-size: clamp(98px, min(29vw, 15vh), 156px);
+    --jump-size: calc(var(--stick-size) * 0.7);
+    --roll-size: calc(var(--stick-size) * 0.56);
+    --gauge-row: calc(var(--pad-bottom) + var(--stick-size) + 12px);
+    --action-row: calc(var(--gauge-row) + 50px);
+  }
+  #hud #touch {
+    bottom: var(--pad-bottom);
+    padding: 0 var(--pad-right) 0 var(--pad-left);
+    gap: clamp(15px, 4vmin, 24px);
+    touch-action: none;
+    -webkit-touch-callout: none;
+  }
+  #touch #stick {
+    width: var(--stick-size);
+    left: var(--pad-left);
+    border: 2px solid #fffadfc7;
+    background: radial-gradient(circle, #063e518f 0 47%, #073e54bf 48%);
+    box-shadow: inset 0 0 0 4px #0d56787d, 0 3px 0 #02394ea3;
+  }
+  #stick > svg {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    stroke-width: 3.4;
+    color: #fffdea;
+  }
+  #stick::before {
+    content: '';
+    position: absolute;
+    inset: -5px;
+    border-radius: 50%;
+    rotate: var(--bearing, 0rad);
+    background: conic-gradient(from -34deg, #6cffdf 68deg, transparent 68deg);
+    mask: radial-gradient(closest-side, transparent calc(100% - 6px), #000 calc(100% - 5px));
+    opacity: 0;
+  }
+  #stick.steering::before {
+    opacity: 1;
+  }
+  #stick #knob {
+    position: relative;
+    width: 46%;
+    height: 46%;
+    border-color: #fffef1;
+    background: radial-gradient(circle at 43% 20%, #80fff5, #16b5cc 42%, #086197 87%);
+    box-shadow: inset 0 -0.22em 0 #04649670, 0 4px 0 #03385fa8, 0 6px 8px #02314073;
+  }
+  #stick.boosting #knob {
+    background: radial-gradient(circle at 43% 20%, #ffffbb, #ffd933 42%, #e67716 88%);
+    box-shadow: 0 3px 0 #943f11, 0 0 12px #ffeb50;
+  }
+  body[data-mode] #hud #speedometer {
+    top: auto;
+    bottom: var(--gauge-row);
+    left: var(--pad-left);
+    align-items: center;
+    justify-content: center;
+    gap: 0.28em;
+    width: var(--stick-size);
+    min-width: 0;
+    font-size: clamp(11px, 2.53vmin, 14px);
+    padding: 0.24em 0.15em 0.98em;
+  }
+  #speedometer #speed {
+    font-size: 1.46em;
+  }
+  #speedometer[data-pace] #speedCap {
+    display: none;
+  }
+  #speedometer[data-pace]::before {
+    content: attr(data-pace);
+    color: #7dffea;
+    font-size: 0.95em;
+  }
+  #speedometer[data-pace="冲刺"]::before {
+    color: #ffdf57;
+  }
+  #hud #jumpMeter {
+    top: auto;
+    bottom: -2px;
+    width: calc(100% + 4px);
+    padding: 0.3em 0.25em 1em;
+    background: #073c50;
+    font-size: clamp(10px, 2.65vmin, 13px);
+    justify-content: center;
+  }
+  body[data-air] #hud #airHelp {
+    top: auto;
+    bottom: var(--gauge-row);
+    left: 50%;
+    translate: -50% 0;
+    padding: 0.43em 0.6em;
+    font-size: clamp(11px, 2.8vmin, 14px);
+    pointer-events: none;
+  }
+  #touch button {
+    position: relative;
+    line-height: 1.12;
+    gap: 0.12em;
+    font-size: clamp(13px, 3.5vmin, 19px);
+    touch-action: none;
+    transition: none;
+    transform: none;
+  }
+  #touch button.held {
+    transform: translateY(3px) scale(0.96);
+    filter: brightness(1.12);
+  }
+  #touch #roll {
+    width: var(--roll-size);
+    background: linear-gradient(#28bdd4, #076590 90%);
+    box-shadow: inset 0 0.2em 0 #6cfcff75, 0 4px #024065;
+    border-width: 2px;
+  }
+  #touch #jump {
+    width: var(--jump-size);
+    margin-bottom: calc(var(--jump-size) * 0.17);
+    background: linear-gradient(#fff669, #ffb820 63%, #ff9819);
+    box-shadow: inset 0 0.22em 0 #fffebeaa, 0 4px #ac540d, 0 7px 10px #6d30054f;
+  }
+  #touch #jump::after {
+    pointer-events: none;
+  }
+  #hud #takeoff {
+    top: auto;
+    bottom: calc(var(--pad-bottom) + var(--jump-size) * 1.17 + 16px);
+    right: var(--pad-right);
+    min-height: 44px;
+    font-size: clamp(13px, 3.4vmin, 18px);
+    padding: 0.45em 0.82em;
+  }
+  body:not([data-air="true"]) .airIcon,
+  [data-air="true"] .groundIcon {
+    display: none;
+  }
+  #trouble[data-action="roll"]:not([hidden]) ~ #touch #roll,
+  #trouble[data-action="jump"]:not([hidden]) ~ #touch #jump {
+    outline: 3px solid #fff5ae;
+    outline-offset: 3px;
+  }
+  #trouble.urgent[data-action="roll"]:not([hidden]) ~ #touch #roll,
+  #trouble.urgent[data-action="jump"]:not([hidden]) ~ #touch #jump {
+    outline-width: 5px;
+    outline-color: #62ffde;
+    filter: drop-shadow(0 0 6px #03b7ab);
+  }
+  #hud :is(#navigate, #talk, #use, #takeoff) {
+    min-height: 44px;
+    width: max-content;
+    transform: none;
+    transition: none;
+  }
+  #hud :is(#navigate, #talk, #use, #takeoff):active {
+    filter: brightness(1.2);
+  }
+  #hud :is(#talk, #use) {
+    bottom: var(--action-row);
+    font-size: clamp(14px, 3vmin, 18px);
+  }
+  body[data-mode] #hud :is(#trouble, #message, #hint) {
+    top: auto;
+    bottom: var(--action-row);
+    max-width: 88vw;
+    font-size: clamp(13px, 3.5vmin, 17px);
+  }
+  #hud:has(:is(#talk, #use):not([hidden])) :is(#message, #hint) {
+    visibility: hidden;
+  }
+}
+
+/* Narrow phones stack the direction prompt and the warning above the pads. */
+@media (pointer: coarse) and (orientation: portrait) and (max-width: 640px) {
+  body[data-long="true"] #hud #navigate {
+    top: auto;
+    bottom: var(--action-row);
+    max-width: 92vw;
+    font-size: 13px;
+  }
+  body[data-long="true"] #hud :is(#trouble, #message, #hint) {
+    bottom: calc(var(--action-row) + 54px);
+  }
+  #navigate span {
+    white-space: normal;
+  }
+}
+
+/* On short phones share a row with the compass during a crossing. Keep the
+   arrow tappable without covering either the rider or the obstacle ahead. */
+@media (pointer: coarse) and (orientation: portrait) and (max-width: 640px) and (max-height: 739px) {
+  body[data-long="true"] #hud :is(#message, #hint) {
+    top: max(31vh, calc(var(--bag-top) + var(--round) + 134px));
+    bottom: auto;
+  }
+  body[data-long="true"] #hud #trouble {
+    left: calc(50% + 24px);
+    bottom: var(--action-row);
+    width: max-content;
+    max-width: calc(100vw - 2 * var(--pad-left) - 54px);
+    min-height: 44px;
+    font-size: 13px;
+  }
+  body[data-long="true"] #hud #trouble:not([hidden]) ~ #navigate {
+    left: var(--pad-left);
+    translate: none;
+    width: 44px;
+    padding: 0;
+    gap: 0;
+  }
+  #trouble:not([hidden]) ~ #navigate span {
+    width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+}
+
+/* On a short landscape screen keep the lower centre free for balance. */
+@media (pointer: coarse) and (orientation: landscape) {
+  #hud {
+    --stick-size: clamp(92px, 27vh, 148px);
+    --action-row: max(calc(env(safe-area-inset-bottom) + 64px), 21vh);
+  }
+  body[data-long="true"] #hud #navigate {
+    top: calc(var(--gap) + var(--round) + 10px);
+    bottom: auto;
+  }
+  body[data-mode] #hud :is(#trouble, #message, #hint, #talk, #use) {
+    max-width: min(55vw, 100vw - 2 * (var(--pad-right) + var(--stick-size) * 1.26 + 25px));
+    font-size: clamp(12px, 3.35vh, 16px);
+  }
+  body[data-air] #hud #airHelp {
+    bottom: max(var(--pad-bottom), 4vh);
+  }
+}

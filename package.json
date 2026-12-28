@@ -6,7 +6,11 @@
   "scripts": {
     "build": "node build.mjs",
     "test": "node --test tests/*.test.mjs",
+    "test:endurance": "node tests/endurance.mjs",
+    "test:health": "node tests/health.mjs",
+    "test:mobile": "node tests/mobile.mjs",
     "test:sky": "node tests/sky.mjs && node tests/sky.mjs --touch",
+    "test:wardrobe": "node tests/wardrobe.mjs",
     "test:profiles": "node --test tests/accounts.mjs tests/profiles.mjs",
     "test:trials": "node tests/trials.mjs",
     "test:browser": "node tests/browser.mjs && node tests/browser.mjs --touch",

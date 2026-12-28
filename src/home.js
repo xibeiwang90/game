@@ -84,6 +84,7 @@ for (let j = 1; j <= 3; j++)
   seeds.push({ x: 0, y: 1.6 + ((10 * j) / 4) * (1 - j / 4), z: -36 - (9 * j) / 4, id: seeds.length })
 const transfers = [{ a: 'hub', b: 'goal', p: { x: 0, z: -36, y: 0 }, q: { x: 0, z: -45, y: 0 } }]
 const boxes = [],
+  lintels = [],
   walls = [],
   props = [],
   seen = new Set()
@@ -98,6 +99,7 @@ export const homeMap = {
   exit,
   seeds,
   boxes,
+  lintels,
   solids: [],
 }
 
@@ -112,6 +114,17 @@ function wall(room, x, z, w, angle, doors = [], windows = [], art = []) {
     .sort((a, b) => a[0] - b[0])
   let prev = -w / 2
   for (const [p, d] of cut) {
+    // Door trim reaches 8.48 m above the floor. Preserve the clear opening
+    // but stop a charged jump from crossing the solid section above it.
+    const alongX = Math.abs(A) > 0.5
+    lintels.push({
+      x: x + A * p + B * 0.4,
+      z: z - B * p + A * 0.4,
+      y: 8.48,
+      w: alongX ? d : 0.82,
+      d: alongX ? 0.82 : d,
+      h: 4.52,
+    })
     spans.push([prev, p - d / 2])
     prev = p + d / 2
   }

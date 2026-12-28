@@ -1,0 +1,220 @@
+#lifeFlash {
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
+  opacity: 0;
+  box-shadow: inset 0 0 11vmin currentColor;
+}
+#hud {
+  --bag-height: var(--round);
+  --life-unit: clamp(17px, 2.8vh, 27px);
+  --bag-top: max(env(safe-area-inset-top), var(--gap));
+  --bag-left: max(env(safe-area-inset-left), var(--gap));
+}
+#hud #counter {
+  top: var(--bag-top);
+}
+#health {
+  left: var(--bag-left);
+  top: calc(var(--bag-top) + var(--bag-height) + 8px);
+  position: absolute;
+  display: flex;
+  gap: 0.11em;
+  font-size: var(--life-unit);
+  padding: 0.14em 0.33em 0.2em;
+  border-radius: 2em;
+  background: linear-gradient(#0d455ae8, #042e44ed);
+  box-shadow: 0 2px #002e4866;
+  border: 1.5px solid #fff5cf;
+  transition: background-color 0.16s;
+}
+#health svg {
+  width: 1em;
+  height: 1em;
+  fill: #ff5263;
+  stroke: #ffef9c;
+  stroke-width: 2.2;
+  filter: drop-shadow(0 0.08em #7d1839);
+}
+#health svg.empty {
+  fill: #07374d;
+  stroke: #82acba;
+  filter: none;
+}
+#health svg.empty path + path {
+  display: none;
+}
+#health.last {
+  background: #80243b;
+  border-color: #ffc670;
+}
+#health.safe {
+  border-color: #56fff0;
+  box-shadow:
+    0 0 0 2px #087d95,
+    0 0 10px #61fdfb;
+}
+#hud:has(#health:not([hidden])) #atlasOpen {
+  left: var(--bag-left);
+  top: calc(var(--bag-top) + var(--bag-height) + 1.4 * var(--life-unit) + 17px);
+}
+body:is([data-mode='faint'], [data-mode='lost']) #tools {
+  display: none;
+}
+body[data-mode='faint'] #hud {
+  display: block !important;
+}
+body[data-mode='faint'] #hud > :not(#health) {
+  display: none !important;
+}
+#lost {
+  width: min(92vw, 440px);
+  padding: clamp(15px, 3.6vh, 38px) 24px;
+}
+#lostBadge {
+  position: relative;
+  color: #ff9b2d;
+  line-height: 1;
+  margin: 0 auto 0.55em;
+  width: fit-content;
+}
+#lostBadge span {
+  font-size: 3.8em;
+  display: block;
+  rotate: -12deg;
+  color: #ff5863;
+  -webkit-text-stroke: 0.055em #ffcb46;
+  filter: drop-shadow(0 3px #bc4624);
+}
+#lostBadge i {
+  position: absolute;
+  right: -0.7em;
+  top: 0;
+  font-size: 1.35em;
+}
+#lost h2 {
+  font-size: 1.62em;
+  margin: 0 0 0.25em;
+}
+#lifeCause {
+  display: block;
+  color: #be3950;
+}
+#lifeStats {
+  margin: 0.55em 0 0;
+}
+#lost small {
+  margin: 0.7em auto;
+  text-align: center;
+  line-height: 1.55;
+}
+#lost #keepLoot {
+  font-size: 0.74em;
+  color: #4b6c76;
+  margin-bottom: 0;
+}
+#lost .links {
+  margin: 0.7em 0 0;
+}
+#lost .cta {
+  margin: 0.32em auto;
+  font-size: 1.22em;
+}
+#lost :is(.links button, .cta) {
+  min-height: 44px;
+}
+#healthHelp {
+  color: #a03741;
+}
+@media (max-width: 900px) {
+  [data-open='true'] #hud {
+    --bag-height: max(var(--round), 55px);
+  }
+}
+@media (pointer: coarse) {
+  #hud {
+    --life-unit: clamp(15px, 2.15vmin, 21px);
+  }
+}
+@media (pointer: coarse) and (orientation: landscape) {
+  #hud #balance {
+    top: auto;
+    bottom: max(var(--gap), env(safe-area-inset-bottom));
+    font-size: 11px;
+    min-width: 13em;
+  }
+  #hud #pocket {
+    right: calc(max(env(safe-area-inset-right), var(--gap)) + 3.56 * var(--round));
+  }
+}
+@media (pointer: coarse) and (orientation: landscape) and (max-width: 680px) {
+  #hud #objective {
+    top: var(--gap);
+    left: 42%;
+    max-width: 26vw;
+    padding: 0 0.6em;
+    font-size: 11px;
+  }
+  #hud #quest {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #hud #pocket {
+    gap: 0.3em;
+    padding: 0.28em 0.4em;
+    font-size: 10px;
+  }
+}
+@media (pointer: coarse) and (orientation: portrait) and (min-width: 641px) {
+  #hud #balance {
+    bottom: auto;
+    top: calc(var(--bag-top) + var(--round) + 68px);
+    font-size: 12px;
+  }
+}
+@media (pointer: coarse) and (orientation: portrait) and (max-width: 380px) {
+  #hud #balance {
+    top: calc(var(--bag-top) + var(--round) + 62px);
+    min-width: 11em;
+    padding-inline: 0.65em;
+  }
+  #hud #atlasOpen:before {
+    display: none;
+  }
+  #hud #atlasOpen {
+    font-size: 10px;
+    padding-inline: 0.5em;
+  }
+  #hud #level {
+    min-width: 0;
+  }
+  #hud #rail {
+    max-width: 9.5em;
+  }
+}
+@media (max-height: 510px) {
+  #lost {
+    font-size: 14px;
+    width: min(92vw, 520px);
+    padding: 12px 20px;
+  }
+  #lostBadge {
+    display: none;
+  }
+  #lost .links {
+    display: inline-flex;
+    margin-left: 1.5em;
+  }
+  #lost small {
+    margin: 0.38em auto;
+  }
+  #lifeStats {
+    margin-top: 0.3em;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #lost {
+    animation: none;
+  }
+}

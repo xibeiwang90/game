@@ -102,6 +102,7 @@ export class Ride {
     r.air = r.bounce = false
     r.y = r.land?.y ?? r.lastFloor
     if (reason === 'balance') this.attack = null
+    r.vitals?.damage(r, reason)
     r.emit('spill', reason)
   }
   // During the knockdown the terrain and camera stay fixed. Animation is tied
@@ -227,6 +228,10 @@ export class Ride {
       } else if (this.byType) this.byType[a.type] = (this.byType[a.type] || 0) + 1
       this.strain = Math.max(0, this.strain - 0.14)
       r.emit('evade', a.type)
+    } else if (r.mischief?.block(r)) {
+      // Absorbing damage grants no dodge credit.
+      a.hit = false
+      this.streak = 0
     } else {
       this.tip(a.type)
     }

@@ -153,7 +153,7 @@ export function clearingTrees(n, brush, plant, group) {
 
 // A scenic shortcut can join a main path at a shallow angle. Both sets
 // of planted edges and the tree tunnel have to leave that junction open.
-function nearTrail(paths, p, limit) {
+export function nearTrail(paths, p, limit) {
   return paths.some(({ points: [[x, z], [X, Z]] }) => {
     const dx = X - x,
       dz = Z - z

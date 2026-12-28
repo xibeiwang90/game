@@ -1,4 +1,4 @@
-import { pointAtRing, canSoar } from './soar.js'
+import { pointAtRing, flightControl } from './soar.js'
 import { FollowLook } from './chase.js'
 import { CRUISE, SPRINT, WALK, clamp } from './course.js'
 const $ = (id) => document.getElementById(id)
@@ -18,11 +18,24 @@ export function controls(game, mode, commands) {
     dy = 0
   const MOVE = $('stick'),
     KNOB = $('knob'),
+    dial = $('speedometer'),
     screen = $('world')
-  function release() {
-    stick = drag = null
+  // A pointer owns its control until that same finger lifts or is cancelled.
+  // iOS can cancel a gesture on rotation and Chrome can drop capture on pause.
+  function onEnd(node, fn) {
+    for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) node.addEventListener(event, fn)
+  }
+  function stopMoving() {
+    stick = null
     dx = dy = 0
     KNOB.style.transform = ''
+    MOVE.classList.remove('steering', 'boosting')
+    delete dial.dataset.pace
+  }
+  function release() {
+    drag = null
+    stopMoving()
+    for (const key of fingers.keys()) $(key).classList.remove('held')
     held.clear()
     fingers.clear()
     game.cancelJump()
@@ -77,7 +90,8 @@ export function controls(game, mode, commands) {
     }
   }
   window.addEventListener('keydown', (e) => {
-    if (e.metaKey || e.altKey || ['loading', 'choose', 'quest', 'atlas', 'profile'].includes(mode())) return
+    if (e.metaKey || e.altKey || ['loading', 'choose', 'quest', 'atlas', 'profile', 'shop'].includes(mode()))
+      return
     const k = e.code,
       active = mode() === 'play'
     if ((k === 'Space' || k === 'Enter') && document.activeElement?.tagName === 'BUTTON') return
@@ -119,7 +133,7 @@ export function controls(game, mode, commands) {
       return
     }
     if (k === 'KeyK') {
-      if (!canSoar(game))
+      if (!flightControl(game))
         commands.tip(game.map.open ? '先在地面稳住坐骑' : '大地图可自由飞行，长途到跳跃点附近可短飞')
       else game.press('fly')
       return
@@ -159,57 +173,62 @@ export function controls(game, mode, commands) {
     drag.x = e.clientX
     drag.y = e.clientY
   })
-  screen.addEventListener('lostpointercapture', (e) => {
+  onEnd(screen, (e) => {
     if (drag?.id === e.pointerId) drag = null
   })
   function joystick(e) {
-    if (stick !== e.pointerId) return
-    const rect = MOVE.getBoundingClientRect(),
-      r = rect.width * 0.35
-    dx = (e.clientX - rect.left - rect.width * 0.5) / r
-    dy = (e.clientY - rect.top - rect.height * 0.5) / r
+    if (stick?.id !== e.pointerId) return
+    const { x, y, r } = stick
+    dx = (e.clientX - x) / r
+    dy = (e.clientY - y) / r
     const d = Math.hypot(dx, dy)
-    if (d < 0.08) {
+    const moving = d >= 0.1
+    if (!moving) {
       dx = dy = 0
     } else if (d > 1) {
       dx /= d
       dy /= d
     }
     KNOB.style.transform = 'translate(' + dx * r + 'px,' + dy * r + 'px)'
+    MOVE.classList.toggle('steering', moving)
+    MOVE.classList.toggle('boosting', d >= 0.95)
+    if (moving) MOVE.style.setProperty('--bearing', Math.atan2(dx, -dy) + 'rad')
+    const pace = !moving ? '停下' : d >= 0.95 ? '冲刺' : d * SPRINT > CRUISE ? '加速' : d < 0.36 ? '慢走' : '巡航'
+    if (dial.dataset.pace !== pace) dial.dataset.pace = pace
   }
   MOVE.addEventListener('pointerdown', (e) => {
     e.preventDefault()
-    stick = e.pointerId
-    MOVE.setPointerCapture(stick)
+    if (mode() !== 'play' || stick || e.button !== 0) return
+    const { left, top, width, height } = MOVE.getBoundingClientRect()
+    stick = { id: e.pointerId, x: left + width / 2, y: top + height / 2, r: width * 0.35 }
+    MOVE.setPointerCapture(stick.id)
     joystick(e)
   })
   MOVE.addEventListener('pointermove', joystick)
-  MOVE.addEventListener('lostpointercapture', (e) => {
-    if (e.pointerId === stick) {
-      stick = null
-      dx = dy = 0
-      KNOB.style.transform = ''
-    }
+  onEnd(MOVE, (e) => {
+    if (e.pointerId === stick?.id) stopMoving()
+  })
+  matchMedia('(orientation: portrait)').addEventListener('change', () => {
+    if (stick || fingers.size || drag) release()
   })
   for (const k of ['roll', 'jump']) {
     const code = k === 'jump' ? 'upTouch' : 'downTouch'
     $(k).addEventListener('pointerdown', (e) => {
       e.preventDefault()
-      if (mode() !== 'play' || fingers.has(k)) return
+      if (mode() !== 'play' || fingers.has(k) || e.button !== 0) return
       fingers.set(k, e.pointerId)
       $(k).setPointerCapture(e.pointerId)
+      $(k).classList.add('held')
       if (k === 'roll') game.press(k)
       else if (!jumpHeld()) game.beginJump()
       held.add(code)
     })
-    function end(e) {
+    onEnd($(k), (e) => {
       if (fingers.get(k) !== e.pointerId) return
       fingers.delete(k)
+      $(k).classList.remove('held')
       lift(code, e.type !== 'pointerup')
-    }
-    $(k).addEventListener('pointerup', end)
-    $(k).addEventListener('pointercancel', end)
-    $(k).addEventListener('lostpointercapture', end)
+    })
     $(k).addEventListener('click', (e) => {
       if (e.detail === 0 && mode() === 'play') game.press(k)
     })

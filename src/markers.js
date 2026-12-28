@@ -1,6 +1,8 @@
 import * as T from 'three'
+import { hoops, JUMP } from './ring-collision.js'
 import { orbit } from './expedition.js'
-import { doors, routeDoor } from './barriers.js'
+import { doors } from './barriers.js'
+import { flagOffset, flagRadius, flagHeight, markerPose } from './scenery-bodies.js'
 import { makePrize } from './friends.js'
 const { PI, sin, cos, hypot } = Math
 const tau = PI * 2
@@ -111,7 +113,7 @@ export function markers(scene, world, mask) {
     return g
   }
   function flag(g, x, color) {
-    drum(g, 0xfffbdb, x, 1.75, 0, 0.092, 3.5, 0.092)
+    drum(g, 0xfffbdb, x, flagHeight / 2, 0, flagRadius, flagHeight, flagRadius)
     ball(g, 0xf9d225, x, 3.6, 0, 0.19, 0.19, 0.19)
     const direction = Math.sign(x)
     block(g, color, x + 0.61 * direction, 2.96, 0, 1.22, 0.9, 0.08)
@@ -190,14 +192,14 @@ export function markers(scene, world, mask) {
       for (let i = 0; i < 9; i++)
         ball(g, 0xfff3d6, sin((tau * i) / 9) * 1.52, 0.94, cos((tau * i) / 9) * 1.52, 0.24, 0.085, 0.24)
     } else if (k === 'jump') {
-      hoop(g, 0xffb810, 0, 3.46, 0, 2.38, 0.147)
-      hoop(g, 0xffed78, 0, 3.46, 0, 2.38, 0.076, false, true)
+      hoop(g, 0xffb810, 0, JUMP.height, 0, JUMP.radius, JUMP.tube)
+      hoop(g, 0xffed78, 0, JUMP.height, 0, JUMP.radius, 0.076, false, true)
     } else if (k === 'duck') {
       const { post, radius, beam } = doors.duck
       for (const x of [-post, post]) drum(g, 0x164a68, x, beam / 2, 0, radius, beam, radius)
       for (let j = -4; j <= 4; j++) block(g, j % 2 ? 0xfff0b0 : 0xf86432, j * 0.64, beam, 0, 0.66, 0.44, 0.44)
     } else if (['slalom', 'ice', 'snow'].includes(k)) {
-      for (const s of [-1, 1]) flag(g, s * 3.14, k === 'slalom' ? 0xf73e51 : 0x2fb7da)
+      for (const s of [-1, 1]) flag(g, s * flagOffset, k === 'slalom' ? 0xf73e51 : 0x2fb7da)
     }
     return g
   }
@@ -220,14 +222,10 @@ export function markers(scene, world, mask) {
       (world.id === 'forest' && p.kind === 'duck')
     )
       continue
-    const thing = icon(p.kind),
-      follow = points[i + 1]
-    const standing = ['post', 'lamp', 'beacon'].includes(p.kind)
-    const door = routeDoor(world.map, i)
-    const face = door?.face ?? Math.atan2(p.x - follow.x, p.z - follow.z)
-    thing.rotation.y = face
-    const offset = standing ? 2.93 : 0
-    const base = door ? v(door.x, door.y, door.z) : v(p.x + offset * cos(face), p.y, p.z - offset * sin(face))
+    const thing = icon(p.kind)
+    const { x, y, z, standing, face } = markerPose(world.map, i)
+    thing.rotation.y = p.kind === 'jump' ? hoops(world.map).jumps.get(i).angle : face
+    const base = v(x, y, z)
     thing.position.copy(base)
     const light = group()
     if (standing) glow(light, 0xffdd4e, 0, p.kind === 'beacon' ? 3.51 : 1.59, 0, 8)
@@ -258,13 +256,12 @@ export function markers(scene, world, mask) {
     const near = (o) => hypot(r.x - o.x, r.z - o.z)
     for (const { thing, light, i, p, standing, face, base, gear } of objects) {
       const d = near(p)
+      // Chases hide the objective UI, but physical obstacles remain in play.
+      const fixed = standing || gear || ['slalom', 'ice', 'snow', 'duck'].includes(p.kind)
       thing.visible =
-        active &&
+        (active || ((fixed || p.kind === 'jump') && r.started && !r.done)) &&
         d < 78 &&
-        (i >= trip.next ||
-          standing ||
-          gear ||
-          ['bounce', 'slalom', 'ice', 'snow', 'duck', 'jump'].includes(p.kind))
+        (i >= trip.next || fixed || p.kind === 'bounce')
       if (!thing.visible) continue
       if (gear) gear.rotation.z = i < trip.next ? t * 4 : t * 0.44
       light.visible = trip.won.has(i)
@@ -313,7 +310,7 @@ export function markers(scene, world, mask) {
     if (!beacon.visible) return
     beacon.position.set(target.x, target.y, target.z)
     rim.scale.setScalar(1 + 0.053 * sin(4 * t))
-    arrow.position.y = (p.kind === 'jump' ? 6.41 : 4.46) + 0.22 * sin(t * 4)
+    arrow.position.y = (p.kind === 'jump' ? JUMP.height + JUMP.radius + 0.75 : 4.46) + 0.22 * sin(t * 4)
     arrow.quaternion.copy(camera.quaternion)
     arrow.visible = near(target) > 4
   }

@@ -85,6 +85,7 @@ test('游客档案、账号独立存档、刷新和重登后续玩', { timeout: 
   const treasure = secretCatalog.find((p) => p.id === 'home-button')
   const read = (data) => ({
     team: JSON.parse(data['parrot-team'] || '{}'),
+    shop: JSON.parse(data['parrot-shop-v1'] || 'null'),
     forest: JSON.parse(data[routeKey] || 'null'),
     treasures: JSON.parse(data['parrot-treasure-v1'] || '{"found":[]}').found,
     playroom: JSON.parse(data['parrot-sky-v1-home'] || 'null'),
@@ -174,6 +175,46 @@ test('游客档案、账号独立存档、刷新和重登后续玩', { timeout: 
 
   const a = '萤火甲',
     b = '星光乙'
+  // Earn coins on two real routes. Opening the shop must pause physics.
+  for (const [id, key] of [
+    ['forest', 'Space'],
+    ['snow', 'KeyJ'],
+  ]) {
+    await page.goto(base + '/?scene=' + id + '&mode=open&food=seed&bird=lorikeet')
+    await menu()
+    await play('start')
+    await page.keyboard.down('KeyW')
+    await advance(45)
+    assert.ok(await el('trouble').isVisible())
+    await page.keyboard.press(key)
+    await advance(14)
+    await page.keyboard.up('KeyW')
+    await advance(5)
+    assert.match(await text('guard'), /护盾/)
+    assert.equal((await guest()).shop.stamps.length, id === 'forest' ? 1 : 2)
+  }
+  const before = (await guest()).shop.coins
+  assert.ok(before >= 12)
+  await click('pocket')
+  await advance(30)
+  assert.equal((await guest()).shop.coins, before)
+  await click('bookTab')
+  assert.equal(await el('critters .stamped').count(), 2)
+  await click('wearTab')
+  await page.locator('[data-item="crown"]').click()
+  assert.equal(await el('purchase').isDisabled(), true)
+  await page.locator('[data-item="round"]').click()
+  await click('purchase')
+  const purchase = (await guest()).shop
+  assert.equal(purchase.coins, before - 12)
+  assert.equal(purchase.wearing, 'round')
+  assert.deepEqual(purchase.owned, ['round'])
+  await click('shopClose')
+  assert.equal(await page.getAttribute('body', 'data-mode'), 'play')
+  console.log(
+    'Guest dodged ants and a hare, earned two stamps, tried on accessories and bought round glasses',
+  )
+
   // Play the living room challenge as a guest. Only actual game inputs
   // should be able to earn points in this test.
   await page.goto(base + '/?scene=home&mode=open')
@@ -210,6 +251,11 @@ test('游客档案、账号独立存档、刷新和重登后续玩', { timeout: 
 
   await signIn(a, true)
   assert.deepEqual(await account(a), original)
+  assert.equal(original.shop.wearing, 'round')
+  await click('shopLink')
+  assert.equal(await text('purchase'), '摘下来')
+  await click('purchase')
+  await click('shopClose')
   assert.equal(await text('birdPick span'), '虎皮鹦鹉')
   await choose('grey', 'normal')
   await click('profileOpen')
@@ -225,6 +271,9 @@ test('游客档案、账号独立存档、刷新和重登后续玩', { timeout: 
   await home()
   await saved()
   const record = await account(a)
+  assert.equal(record.shop.wearing, '')
+  assert.equal(record.shop.coins, original.shop.coins)
+  assert.deepEqual(record.shop.owned, ['round'])
   assert.equal(record.team.bird, 'grey')
   assert.equal(record.team.pace, 'normal')
   assert.equal(record.forest.ride.pace, 'hard')
@@ -248,6 +297,7 @@ test('游客档案、账号独立存档、刷新和重登后续玩', { timeout: 
   assert.equal(other.team.bird, 'bluegold')
   assert.equal(other.team.pace, 'easy')
   assert.equal(other.forest, null)
+  assert.equal(other.shop, null)
   assert.deepEqual(other.treasures, [])
   assert.equal(other.playroom, null)
   await click('profileOpen')

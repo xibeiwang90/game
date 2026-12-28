@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { WINDOW_TUBE, spokeCount } from './ring-collision.js'
 import { Craft } from './voyage-art.js'
 import { chest as chestHeight } from './soar.js'
 
@@ -11,7 +12,7 @@ const plum = 0x5c248e,
 const { sin, cos, PI } = Math,
   tau = 2 * PI
 const enamel = { home: 0xf04a74, forest: 0x1ad190, snow: 0x64dbff, island: 0xff764f }
-const circle = new T.TorusGeometry(1, 0.055, 6, 44)
+const circle = new T.TorusGeometry(1, WINDOW_TUBE, 6, 44)
 const sliver = new T.OctahedronGeometry(1)
 function mesh(craft, material) {
   const m = craft.fin(material)
@@ -91,8 +92,7 @@ function star(b, x, y, scale) {
   b.rock(orchid, x, y, 0, 0.39 * scale, 0.39 * scale, 0.2)
 }
 
-// Distinct silhouettes for each world. Unlike the navigation wind rings,
-// a secret window stays fixed, with a clear through-line from either side.
+// Each world has a distinct silhouette and a clear through-line from either side.
 function windowFrame(p, material) {
   const b = new Craft(),
     r = p.radius
@@ -101,7 +101,7 @@ function windowFrame(p, material) {
     b.draw(circle, violet, 0, 0, s * 0.087, r, r, r * 0.54)
     b.draw(circle, ivory, 0, 0, s * 0.15, 0.967 * r, 0.967 * r, 0.28)
   }
-  const count = p.dive ? 12 : { home: 5, forest: 8, snow: 6, island: 8 }[p.world]
+  const count = spokeCount(p)
   for (let i = 0; i < count; i++) {
     const a = PI / 2 + (i * tau) / count,
       c = cos(a),
@@ -193,7 +193,8 @@ export function makeSecretArt(scene, map) {
         if (!root.visible) continue
         const reveal = T.MathUtils.smoothstep(51 - distance, 0, 14)
         if (stamp) stamp.scale.set(p.radius * reveal, p.radius * reveal, 1)
-        const size = reveal * clearSight(p, run, camera)
+        // Never shrink an active solid frame away from its collision shape.
+        const size = p.kind === 'fly' ? reveal : reveal * clearSight(p, run, camera)
         reward.visible = size > 0.01
         if (!reward.visible) continue
         reward.scale.setScalar(size)
