@@ -271,6 +271,7 @@ export function setupParty({ game, team, mode, setMode, input, enter, exit, rese
   return {
     tick,
     open: ui.open,
+    acceptLink: ui.acceptLink,
     panel: ui.panel,
     respawn: () => send({ type: 'respawn', raceId: current?.space }),
   }

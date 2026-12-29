@@ -11,7 +11,8 @@ import { resumeSky, saveSky, setupSky, skyHud } from './sky-ui.js'
 import { passport } from './passport.js'
 import { sprintCup, timed } from './trials.js'
 import { finishRace, earn } from './journal.js'
-import { storage, saveTeam, flush } from './profile.js'
+import { account, storage, saveTeam, flush } from './profile.js'
+import { takeInvite } from './invite-code.js'
 import { contracts, goalLine, paces } from './waves.js'
 import { Ride } from './evasion.js'
 import { Run, smooth, dist, obstacleDistance, SPRINT, FULL_CHARGE, ground } from './course.js'
@@ -1075,8 +1076,17 @@ const party = setupParty({
     previous = null
   },
 })
+// A second link pasted into the open lobby can change only the fragment.
+window.addEventListener('hashchange', () => {
+  if (game.multiplayer || (mode !== 'menu' && mode !== 'party')) return
+  const code = takeInvite()
+  if (code !== null) party.acceptLink(code)
+})
 select(world).then(() => {
   frame(performance.now())
-  if (mode === 'menu' && new URLSearchParams(location.search).get('panel') === 'friends') party.open()
-  if (mode === 'menu' && new URLSearchParams(location.search).get('panel') === 'wardrobe') shop.open()
+  if (mode !== 'menu') return
+  if (account.inviteCode !== null) return party.acceptLink(account.inviteCode)
+  const panel = new URLSearchParams(location.search).get('panel')
+  if (panel === 'friends') party.open()
+  if (panel === 'wardrobe') shop.open()
 })

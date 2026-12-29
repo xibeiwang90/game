@@ -1,5 +1,7 @@
 import { account, partyRequest } from './profile.js'
 import { friendColor } from './minimap.js'
+import { inviteUrl, reloadInvite } from './invite-code.js'
+import { inviteQr } from './invite-qr.js'
 
 const $ = (id) => document.getElementById(id)
 const people =
@@ -32,6 +34,71 @@ function badge(parent, name) {
   const e = el(parent, 'i', 'flDot')
   e.style.backgroundColor = friendColor(name)
   return e
+}
+function expiresAt(ms) {
+  const date = new Date(ms)
+  return date.toLocaleString('zh-CN', {
+    month: 'numeric',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  })
+}
+function linkField(parent, id) {
+  const input = el(parent, 'input', 'flShareField')
+  input.id = id
+  input.hidden = input.readOnly = true
+  input.setAttribute('aria-label', '邀请链接')
+  input.onclick = () => input.select()
+  return input
+}
+async function copyInvite(url, field, notify) {
+  try {
+    await navigator.clipboard.writeText(url)
+    field.hidden = true
+  } catch {
+    // Safari may require a second gesture after generating a fresh link.
+    // Plain HTTP on a home network can lack the Clipboard API entirely.
+    field.value = url
+    field.hidden = false
+    field.focus()
+    field.select()
+    field.setSelectionRange(0, url.length)
+    let copied = false
+    try {
+      copied = document.execCommand('copy')
+    } catch {}
+    if (!copied) return notify('链接已选中，请长按或按 Ctrl+C 复制。')
+    field.hidden = true
+  }
+  notify('邀请链接已复制，可以发给朋友了。')
+}
+function qrDialog(parent, name, share) {
+  const url = inviteUrl(share.code)
+  const pop = el(parent, 'dialog')
+  pop.id = 'flQrCode'
+  pop.setAttribute('aria-label', '邀请二维码')
+  const image = inviteQr(url)
+  image.setAttribute('aria-label', '扫码加入' + name)
+  pop.append(image)
+  const words = el(pop, 'div', 'flQrWords')
+  el(words, 'strong', '', name)
+  el(words, 'span', '', '手机扫码，登录后加入森林')
+  const note = el(words, 'small', '', '有效至 ' + expiresAt(share.expires))
+  note.setAttribute('role', 'status')
+  const input = linkField(words, 'flQrUrl')
+  const row = el(words, 'div', 'flShareActions')
+  button(row, '关闭', 'flHideQr', () => pop.close(), 'secondary')
+  button(row, '复制链接', 'flQrCopy', () => {
+    if (share.expires <= Date.now()) {
+      note.textContent = '已过期，请关闭后重新生成二维码。'
+      return
+    }
+    copyInvite(url, input, (t) => (note.textContent = t))
+  })
+  pop.onclose = () => pop.remove()
+  pop.showModal()
 }
 function rankRows(list, rows, me, results = false) {
   list.replaceChildren()
@@ -110,6 +177,7 @@ export function partyUI({ mode, setMode, join, leave, send, shop, sound, current
     }
   }
   function close() {
+    $('flQrCode')?.close()
     version++
     clearInterval(refresher)
     dialog.close()
@@ -212,7 +280,7 @@ export function partyUI({ mode, setMode, join, leave, send, shop, sound, current
     el(content, 'h3', '', '我的世界')
     const joined = worlds.filter((w) => !w.invited)
     if (!joined.length)
-      el(content, 'p', 'flHint', '创建一片森林，邀请朋友的游戏账号。收到的邀请也会出现在这里。')
+      el(content, 'p', 'flHint', '创建一片森林，把邀请链接或二维码发给朋友。收到的账号邀请也会出现在这里。')
     for (const w of joined) {
       const btn = el(content, 'button', 'flRow flWorld')
       btn.dataset.world = w.id
@@ -239,9 +307,93 @@ export function partyUI({ mode, setMode, join, leave, send, shop, sound, current
     button(footer, '返回列表', null, library, 'secondary')
     $('flName').select()
   }
+  function sharing(w, active, full) {
+    const card = el(content, 'section', 'flShare')
+    const share = w.share?.expires > Date.now() ? w.share : null
+    const title = el(card, 'div', 'flShareTitle')
+    el(title, 'strong', '', '邀请好友')
+    el(title, 'small', '', full ? '名额已满' : share ? '有效至 ' + expiresAt(share.expires) : '链接未开启')
+    const row = el(card, 'div', 'flShareActions')
+    function resetConfirm() {
+      confirm = null
+      for (const b of card.querySelectorAll('[data-label]')) b.textContent = b.dataset.label
+    }
+    async function change(action) {
+      version++
+      const result = await partyRequest({ action, world: w.id })
+      updateWorlds(result)
+      active ? panel() : detail(w.id)
+      return result.share
+    }
+    function useLink(qr) {
+      resetConfirm()
+      task(async () => {
+        const invite = share?.expires > Date.now() ? share : await change('share')
+        if (qr) qrDialog(content, w.name, invite)
+        else await copyInvite(inviteUrl(invite.code), $('flShareUrl'), message)
+      })
+    }
+    const copy = button(row, '复制邀请链接', 'flCopyLink', () => useLink(false))
+    const qr = button(row, '邀请二维码', 'flShowQr', () => useLink(true), 'secondary')
+    copy.disabled = qr.disabled = full
+    copy.insertAdjacentHTML(
+      'afterbegin',
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2"/></svg>',
+    )
+    qr.insertAdjacentHTML(
+      'afterbegin',
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM15 15h2v2h-2zM21 15v6h-3M15 21h.2"/></svg>',
+    )
+    linkField(card, 'flShareUrl')
+    el(
+      card,
+      'p',
+      '',
+      full
+        ? '成员和待接受的邀请已占满 4 个名额。'
+        : share
+          ? '拿到链接的人登录后即可加入，请只发给朋友。'
+          : '点击上方按钮生成 24 小时邀请。对方登录即可加入。',
+    )
+    if (!account.website)
+      el(
+        card,
+        'p',
+        '',
+        account.lan ? '同一局域网的朋友还需要本次试玩码。' : '本机链接仅限这台电脑使用。跨设备请使用网页版。',
+      )
+    if (!share) return
+    const tools = el(card, 'div', 'flShareTools')
+    el(tools, 'small', '', '有效期 24 小时')
+    function manage(action, id, label) {
+      const btn = button(
+        tools,
+        label + '链接',
+        id,
+        () => {
+          if (confirm !== ':' + action) {
+            resetConfirm()
+            confirm = ':' + action
+            btn.textContent = '确认' + label
+            message('原链接和二维码会立即失效。已加入的朋友仍会保留。')
+            return
+          }
+          task(async () => {
+            await change(action)
+            message(action === 'rotate' ? '已更换链接和二维码，请重新分享。' : '已关闭邀请链接和二维码。')
+          })
+        },
+        'link',
+      )
+      btn.dataset.label = btn.textContent
+    }
+    if (!full) manage('rotate', 'flRotate', '更换')
+    manage('unshare', 'flUnshare', '关闭')
+  }
   function members(w, active) {
     const host = w.owner === account.user
     const all = [...w.members, ...w.invites]
+    if (host) sharing(w, active, all.length >= 4)
     el(content, 'h3', '', '世界成员  ' + w.members.length + ' / 4')
     const list = el(content, 'div', 'flMembers')
     for (const name of all) {
@@ -269,6 +421,7 @@ export function partyUI({ mode, setMode, join, leave, send, shop, sound, current
             if (confirm !== name) {
               confirm = name
               btn.textContent = '确认移除'
+              if (w.share) message('移除后，当前邀请链接和二维码也会失效。')
               return
             }
             task(async () => {
@@ -280,7 +433,7 @@ export function partyUI({ mode, setMode, join, leave, send, shop, sound, current
         )
     }
     if (host && all.length < 4)
-      form('邀请好友', '输入朋友的游戏账号', 'flFriend', '', '发送邀请', (user) =>
+      form('按账号邀请', '输入朋友的游戏账号', 'flFriend', '', '发送邀请', (user) =>
         task(async () => {
           updateWorlds(await partyRequest({ action: 'invite', world: w.id, user }))
           active ? panel() : detail(w.id)
@@ -350,12 +503,63 @@ export function partyUI({ mode, setMode, join, leave, send, shop, sound, current
           $('flFriend')?.value
         )
           return
+        // Leave the QR visible for the next friend while seats remain.
+        if ($('flQrCode')?.open) {
+          const before = worlds.find((item) => item.id === selected)
+          const after = result.worlds.find((item) => item.id === selected)
+          if (
+            after?.share &&
+            before?.share?.code === after.share.code &&
+            after.members.length + after.invites.length < 4
+          )
+            return
+        }
         updateWorlds(result)
         if (kind === 'detail') detail(selected)
         else if (kind === 'library') library()
         else if (kind === 'panel') panel()
       } catch {}
     }, 4500)
+  }
+  async function acceptLink(code) {
+    if (current() || busy) return
+    if (dialog.open) close()
+    account.inviteCode = null
+    if (code && account.online && !account.user) {
+      account.inviteCode = code
+      $('accountOpen').click()
+      return
+    }
+    const failed = (description, retry) => {
+      page('error', '未能加入好友世界', '森之千岛   /   好友邀请')
+      el(content, 'p', 'flHint', description)
+      button(footer, '返回首页', null, close, 'secondary')
+      if (retry) button(footer, '重试', 'flRetryInvite', retry, 'sun')
+      else if (account.user) button(footer, '我的世界', 'flWorlds', () => open(), 'sun')
+    }
+    if (!code) return failed('邀请链接不完整，请朋友重新发送链接或二维码。')
+    if (!account.online) return failed('暂时无法连接账号服务，请检查网络。', () => reloadInvite(code))
+    page('loading', '好友邀请', '森之千岛')
+    el(content, 'p', 'flHint', '正在加入朋友的森林…')
+    await task(async () => {
+      try {
+        const result = await partyRequest({ action: 'redeem', code })
+        updateWorlds(result)
+        const w = worlds.find((item) => item.id === result.joined && !item.invited)
+        if (!w) throw new Error('暂时无法读取好友世界，请重试。')
+        selected = w.id
+        close()
+        await join(w, false)
+      } catch (error) {
+        const retry =
+          error.status === 401
+            ? () => reloadInvite(code)
+            : [403, 404, 410].includes(error.status)
+              ? null
+              : () => acceptLink(code)
+        failed(error.message, retry)
+      }
+    })
   }
   async function open(id = '', reason = '') {
     if (current()) return
@@ -367,7 +571,7 @@ export function partyUI({ mode, setMode, join, leave, send, shop, sound, current
         'p',
         'flHint',
         account.online
-          ? '两位玩家需要分别登录自己的游戏账号。登录后点「好友联机」，创建世界或接受邀请。'
+          ? '登录后创建世界，把邀请链接或二维码发给朋友。朋友用自己的账号登录就能加入。'
           : '请通过「启动冒险」或支持联机的游戏网址进入。直接打开 HTML 文件只能单人游玩。',
       )
       button(footer, '返回', null, close, 'secondary')
@@ -546,6 +750,7 @@ export function partyUI({ mode, setMode, join, leave, send, shop, sound, current
   }
   return {
     open,
+    acceptLink,
     panel,
     update,
     results,

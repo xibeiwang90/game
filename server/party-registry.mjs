@@ -5,6 +5,7 @@ import { ApiError } from './accounts.mjs'
 
 const wardrobe = 'parrot-shop-v1'
 const laurels = 'laurel'
+const shareLifetime = 24 * 60 * 60 * 1000
 const token = () => randomBytes(24).toString('base64url')
 const digest = (v) => createHash('sha256').update(v).digest()
 const number = (n) => (Number.isSafeInteger(n) && n > 0 ? Math.min(n, 99999999) : 0)
@@ -70,6 +71,9 @@ export function createRegistry(db, transaction) {
       PRIMARY KEY(world, player)
     ) STRICT;
     CREATE INDEX IF NOT EXISTS party_player ON party_members(player);
+    CREATE TABLE IF NOT EXISTS party_shares (
+      world TEXT PRIMARY KEY, code TEXT UNIQUE NOT NULL, expires INTEGER NOT NULL
+    ) STRICT;
     CREATE TABLE IF NOT EXISTS party_tickets (
       digest BLOB PRIMARY KEY, world TEXT NOT NULL, player INTEGER NOT NULL,
       session TEXT NOT NULL, expires INTEGER NOT NULL
@@ -93,14 +97,17 @@ export function createRegistry(db, transaction) {
     const row = get('SELECT earned,champion FROM party_wallets WHERE player=?', player)
     return row ? { partyEarned: row.earned, prize: row.champion ? laurels : null } : {}
   }
-  function list(player) {
+  function list(player, now) {
+    // A share can grant membership. Only the owner can recover it on a later visit.
     const worlds = all(
-      `SELECT w.id,w.name,owner.name AS owner,m.joined FROM party_members m
+      `SELECT w.id,w.name,owner.name AS owner,m.joined,s.code,s.expires FROM party_members m
       JOIN party_worlds w ON w.id=m.world JOIN players owner ON owner.id=w.owner
+      LEFT JOIN party_shares s ON w.owner=m.player AND s.world=w.id AND s.expires>?
       WHERE m.player=? ORDER BY m.joined,w.created DESC`,
+      now,
       player,
     )
-    return worlds.map(({ id, name, owner, joined }) => {
+    return worlds.map(({ id, name, owner, joined, code, expires }) => {
       const members = [],
         invites = []
       if (joined)
@@ -111,8 +118,38 @@ export function createRegistry(db, transaction) {
         )) {
           ;(other.joined ? members : invites).push(other.name)
         }
-      return { id, name, owner, members, invites, invited: !joined }
+      const world = { id, name, owner, members, invites, invited: !joined }
+      if (code) world.share = { code, expires }
+      return world
     })
+  }
+  function shareWorld(world, now, rotate = false) {
+    if (!rotate) {
+      const active = get('SELECT code,expires FROM party_shares WHERE world=? AND expires>?', world, now)
+      if (active) return { code: active.code, expires: active.expires }
+    }
+    const code = token()
+    const expires = now + shareLifetime
+    run(
+      `INSERT INTO party_shares(world,code,expires) VALUES(?,?,?)
+      ON CONFLICT(world) DO UPDATE SET code=excluded.code,expires=excluded.expires`,
+      world,
+      code,
+      expires,
+    )
+    return { code, expires }
+  }
+  // Named invitations reserve seats. The reusable link does not. Check limits
+  // and insert in the same transaction so simultaneous joins cannot overbook.
+  function addMember(world, player, joined) {
+    if (get('SELECT count(*) n FROM party_members WHERE world=?', world).n >= 4)
+      throw new ApiError(409, '世界已满，含邀请最多 4 人')
+    if (get('SELECT count(*) n FROM party_members WHERE player=?', player).n >= 80)
+      throw new ApiError(
+        409,
+        joined ? '已加入或受邀的世界过多，请先退出其他世界' : '对方收到的邀请太多，请稍后再试',
+      )
+    run('INSERT INTO party_members VALUES(?,?,?)', world, player, joined)
   }
   const current = (session) =>
     get(
@@ -137,6 +174,18 @@ export function createRegistry(db, transaction) {
         run('INSERT INTO party_worlds VALUES(?,?,?,?)', world, name, player, now)
         run('INSERT INTO party_members VALUES(?,?,1)', world, player)
         reply.world = world
+        reply.share = shareWorld(world, now)
+      } else if (what === 'redeem') {
+        if (typeof body.code !== 'string' || !/^[a-zA-Z0-9_-]{32}$/.test(body.code))
+          throw new ApiError(400, '邀请链接有误，请向房主索取新链接')
+        const link = get('SELECT world FROM party_shares WHERE code=? AND expires>?', body.code, now)
+        if (!link) throw new ApiError(410, '邀请链接已失效，请向房主索取新链接')
+        world = link.world
+        const member = get('SELECT joined FROM party_members WHERE world=? AND player=?', world, player)
+        if (!member) addMember(world, player, 1)
+        else if (!member.joined)
+          run('UPDATE party_members SET joined=1 WHERE world=? AND player=?', world, player)
+        reply.joined = world
       } else if (what !== 'list') {
         const mine = get(
           `SELECT joined,owner FROM party_members m JOIN party_worlds w ON m.world=w.id
@@ -145,7 +194,11 @@ export function createRegistry(db, transaction) {
           world,
         )
         if (!mine || (!mine.joined && !['accept', 'leave'].includes(what))) throw unavailable()
-        if (what === 'accept') {
+        if (['share', 'rotate', 'unshare'].includes(what)) {
+          if (player !== mine.owner) throw new ApiError(403, '仅房主可管理邀请链接')
+          if (what === 'unshare') run('DELETE FROM party_shares WHERE world=?', world)
+          else reply.share = shareWorld(world, now, what === 'rotate')
+        } else if (what === 'accept') {
           run('UPDATE party_members SET joined=1 WHERE world=? AND player=?', world, player)
         } else if (what === 'ticket') {
           const ticket = token()
@@ -170,23 +223,20 @@ export function createRegistry(db, transaction) {
           if (what === 'invite') {
             if (get('SELECT 1 FROM party_members WHERE world=? AND player=?', world, other.id))
               throw new ApiError(409, '该好友已加入或已受邀')
-            if (get('SELECT count(*) n FROM party_members WHERE world=?', world).n >= 4)
-              throw new ApiError(409, '世界已满，含邀请最多 4 人')
-            if (get('SELECT count(*) n FROM party_members WHERE player=?', other.id).n >= 80)
-              throw new ApiError(409, '对方收到的邀请太多，请稍后再试')
-            run('INSERT INTO party_members VALUES(?,?,0)', world, other.id)
+            addMember(world, other.id, 0)
           } else {
             if (!get('SELECT 1 FROM party_members WHERE world=? AND player=?', world, other.id))
               throw unavailable()
             run('DELETE FROM party_tickets WHERE world=? AND player=?', world, other.id)
             run('DELETE FROM party_members WHERE world=? AND player=?', world, other.id)
             run('DELETE FROM party_connections WHERE world=? AND player=?', world, other.id)
+            if (what === 'remove') run('DELETE FROM party_shares WHERE world=?', world)
             kick = { world, user: other.name, permanent: true }
           }
         } else throw new ApiError(400, '无效的世界操作')
       }
       return {
-        reply: { worlds: list(player), partyEarned: 0, prize: null, ...wallet(player), ...reply },
+        reply: { worlds: list(player, now), partyEarned: 0, prize: null, ...wallet(player), ...reply },
         kick,
       }
     })

@@ -39,7 +39,11 @@ const css = (
   (await readFile('src/endurance.css', 'utf8')) + '\n' + (await readFile('src/party.css', 'utf8'))
 ).replace('/* DESTINATIONS */', ':root{' + photos.join('') + '}')
 const title = await readFile('assets/title.png', 'base64')
-const license = await readFile('node_modules/three/LICENSE', 'utf8')
+// Both browser dependencies use MIT. Retain their notices in the offline page.
+const license = (await readFile('node_modules/three/LICENSE', 'utf8')).replace(
+  'three.js authors',
+  'three.js authors\nCopyright (c) 2009 Kazuhiko Arase (qrcode-generator)',
+)
 const game = html
   .replace('</head>', () => '<!-- Three.js\n' + license + '-->\n</head>')
   .replace('/* STYLE */', () => css)

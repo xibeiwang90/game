@@ -258,6 +258,155 @@ body[data-party] :is(#objective, #atlasOpen, #treasureButton, #guide, #pocket) {
     0 0 0 1.5px #023c5852,
     inset 0 2px #ffffff65;
 }
+.flShare {
+  margin-top: 0.85em;
+  padding: 0.75em 0.9em 0.5em;
+  border: 2px solid #acd9cd;
+  border-radius: 1em;
+  background: linear-gradient(125deg, #effff5, #e1f8f3);
+  color: #075867;
+}
+.flShare:first-child {
+  margin-top: 0;
+}
+.flShareTitle,
+.flShareTools,
+.flShareActions {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+}
+.flShareTitle {
+  justify-content: space-between;
+  margin-bottom: 0.52em;
+}
+.flShare small,
+.flShare p {
+  font-size: 0.83em;
+  color: #376475;
+}
+.flShare p {
+  margin: 0.82em 0 0.35em;
+  line-height: 1.55;
+}
+.flShare p + p {
+  margin-top: 0;
+}
+.flShareTools {
+  border-top: 1px solid #bddfd6;
+}
+.flShareTools small {
+  margin-right: auto;
+}
+#flock .flShareTools button {
+  min-height: 2.5em;
+  padding: 0.34em;
+  font-size: 0.85em;
+}
+#flock #flUnshare {
+  color: #99502d;
+}
+#flock .flShareActions .flBtn {
+  flex: 1;
+  padding: 0.5em 0.3em;
+  min-height: max(2.65em, 40px);
+  gap: 0.33em;
+}
+#flock .flShareActions .flBtn:disabled {
+  opacity: 0.55;
+  pointer-events: none;
+}
+#flock .flShareActions svg {
+  width: 1.2em;
+  height: 1.2em;
+  stroke-width: 2;
+}
+.flShareField {
+  width: 100%;
+  min-width: 0;
+  margin-top: 0.85em;
+  font-size: 16px;
+  padding: 0.55em;
+  border: 2px solid #88bec3;
+  border-radius: 0.5em;
+  color: #05394c;
+  touch-action: auto;
+  user-select: text;
+  -webkit-user-select: text;
+}
+#flQrCode {
+  margin: auto;
+  padding: 1.1em;
+  width: min(90vw, 22em);
+  max-width: none;
+  max-height: 94dvh;
+  background: #fff9e2;
+  color: #075867;
+  text-align: center;
+  border: 3px solid #fff;
+  border-radius: 1.5em;
+  box-shadow:
+    0 0 0 4px #055064,
+    0 8px #063043;
+  touch-action: pan-y;
+}
+#flQrCode::backdrop {
+  background: #042e48b5;
+  backdrop-filter: blur(5px);
+}
+#flQrCode > svg {
+  display: block;
+  width: min(100%, 46dvh, 310px);
+  height: auto;
+  margin: auto;
+  background: white;
+  stroke: none;
+  box-shadow: 0 0 0 2px #bde3de;
+  border-radius: 0.5em;
+}
+.flQrWords {
+  display: grid;
+  gap: 0.28em;
+  margin-top: 0.8em;
+}
+.flQrWords strong {
+  font-size: 1.25em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.flQrWords small {
+  color: #376475;
+}
+.flQrWords .flShareActions {
+  margin-top: 0.55em;
+}
+@media (max-height: 530px) and (orientation: landscape) {
+  #flQrCode[open] {
+    display: grid;
+    grid-template-columns: min(42vw, 75dvh) minmax(0, 1fr);
+    align-items: center;
+    gap: 1.15em;
+    width: min(94vw, 39em);
+  }
+  #flQrCode > svg {
+    width: min(100%, 300px);
+  }
+  .flQrWords {
+    margin-top: 0;
+  }
+}
+@media (max-width: 355px) {
+  #flock .flShare {
+    padding-inline: 0.58em;
+  }
+  #flock .flShareActions svg {
+    display: none;
+  }
+  #flock .flShareTools {
+    gap: 0.2em;
+  }
+}
 .flForm {
   margin: 1em 0 0.26em;
   display: flex;

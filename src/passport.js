@@ -149,6 +149,10 @@ export function passport({ game, bind, setMode, mode, go }) {
       pressed(id, id === (team.trail || 'dust'))
     }
   }
+  function cancelLogin() {
+    account.inviteCode = null
+    account.friendLogin = false
+  }
   function page(tab) {
     const signed = !!account.user,
       auth = tab === 'auth'
@@ -215,6 +219,11 @@ export function passport({ game, bind, setMode, mode, go }) {
       $('authHint').style.color = '#974203'
     }
     $('submitLogin').textContent = value ? '注册并登录' : account.user ? '切换账号' : '登录'
+    if (account.inviteCode) {
+      $('profileTitle').textContent = '好友邀请'
+      if (!account.lan) $('authHint').textContent = '登录或注册后，直接进入朋友的森林。'
+      $('submitLogin').textContent = value ? '注册并加入世界' : '登录并加入世界'
+    }
     $('password').autocomplete = value || account.lan ? 'new-password' : 'current-password'
     $('username').focus()
   }
@@ -239,6 +248,7 @@ export function passport({ game, bind, setMode, mode, go }) {
   })
   bind('profileClose', () => {
     if (busy) return
+    cancelLogin()
     $('loginForm').reset()
     setMode('menu')
     refresh()
@@ -247,7 +257,7 @@ export function passport({ game, bind, setMode, mode, go }) {
   window.addEventListener('keydown', (e) => {
     if (mode() !== 'profile' || e.key !== 'Escape' || e.isComposing || busy) return
     e.preventDefault()
-    if (!$('loginPage').hidden) page('trips')
+    if (!$('loginPage').hidden) backFromLogin()
     else $('profileClose').click()
   })
   bind('showTrips', () => page('trips'))
@@ -256,7 +266,11 @@ export function passport({ game, bind, setMode, mode, go }) {
   bind('signIn', () => loginTab(false))
   bind('loginTab', () => loginTab(false))
   bind('registerTab', () => loginTab(true))
-  bind('backProfile', () => page('trips'))
+  function backFromLogin() {
+    cancelLogin()
+    page('trips')
+  }
+  bind('backProfile', backFromLogin)
   bind('signOut', () => enter('logout'))
   $('loginForm').addEventListener('submit', (e) => {
     e.preventDefault()

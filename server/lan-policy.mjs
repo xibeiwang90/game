@@ -33,7 +33,7 @@ export function lanNetworks(interfaces = networkInterfaces()) {
   return candidates
 }
 
-function prompt(message) {
+function prompt(message, nonce) {
   return `<!doctype html><html lang="zh-CN"><meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>鹦鹉快跑 · 局域网试玩</title>
@@ -47,6 +47,11 @@ function prompt(message) {
   <label for="code">8 位试玩码</label>
   <input name="code" id="code" maxlength="8" minlength="8" pattern="[0-9]{8}" inputmode="numeric" autocomplete="one-time-code" required>
   <strong role="alert">${message}</strong><button>进入游戏</button></form>
+  <script nonce="${nonce}">
+    // The browser carries the fragment across the 303 after the LAN gate.
+    if (/^#invite=[a-zA-Z0-9_-]{32}$/.test(location.hash))
+      document.forms[0].action = '/lan-join' + location.hash
+  </script>
   <small>仅限可信家庭网络。连接未加密，试玩档案独立保存。请使用全新的试玩账号和专用密码，勿输入网站密码。</small></main></html>`
 }
 
@@ -100,13 +105,14 @@ export function lanPolicy(network, port) {
         return deny()
       return true
     }
+    const nonce = randomBytes(18).toString('base64')
     res.setHeader(
       'Content-Security-Policy',
-      "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`,
     )
     function show(status, message = '') {
       res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8' })
-      res.end(prompt(message))
+      res.end(prompt(message, nonce))
     }
     if ((path === '/' || path === '/index.html') && ['GET', 'HEAD'].includes(req.method)) return show(200)
     const length = Number(req.headers['content-length'])

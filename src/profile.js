@@ -1,3 +1,5 @@
+import { reloadInvite } from './invite-code.js'
+
 // Guest saves use the original browser keys. No authenticated player data
 // or credentials are written to localStorage. Keep writes ordered per session.
 export const account = { online: false, website: false, user: null, problem: '', pending: false }
@@ -178,6 +180,7 @@ export async function authenticate(method, name, password, copy) {
       if (!(await flush())) throw new Error('账号已建立，游客档案复制失败。游客记录仍保存在当前浏览器。')
     }
   }
+  if (method !== 'logout' && account.inviteCode) return reloadInvite(account.inviteCode)
   const fromFriends = method !== 'logout' && account.friendLogin
   location.replace(location.pathname + (fromFriends ? '?panel=friends' : ''))
 }

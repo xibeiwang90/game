@@ -75,9 +75,8 @@ test('好友邀请、身份校验、同豆竞争、奖励、重连与踢出', { 
     })
     if (res.headers.has('set-cookie')) client.cookie = res.headers.get('set-cookie').split(';')[0]
     const raw = await res.text()
-    assert.equal(
-      res.status,
-      expected,
+    assert.ok(
+      [expected].flat().includes(res.status),
       path + ' returned ' + res.status + ' ' + (res.ok ? '' : raw.slice(0, 180)),
     )
     return JSON.parse(raw)
@@ -103,8 +102,12 @@ test('好友邀请、身份校验、同豆竞争、奖励、重连与踢出', { 
   await request('save', { version: 0, data: oldData }, owner)
   await api({}, 'list', {}, 401)
   await api({ ...owner, session: friend.session }, 'create', { name: '🌴' }, 409)
-  world = (await api(owner, 'create', { name: '好友森林' })).world
+  const created = await api(owner, 'create', { name: '好友森林' })
+  world = created.world
   assert.match(world, /^[a-f0-9]{24}$/)
+  const { code } = created.share
+  await api({}, 'redeem', { code }, 401)
+  await api({ ...other, session: friend.session }, 'redeem', { code }, 409)
   await api(owner, 'invite', { user: friend.name })
   assert.deepEqual((await api(other, 'list')).worlds, [])
   await api(other, 'accept', {}, 403)
@@ -112,6 +115,27 @@ test('好友邀请、身份校验、同豆竞争、奖励、重连与踢出', { 
   assert.equal((await api(friend, 'list')).worlds[0].invited, true)
   await api(friend, 'accept')
   await api(friend, 'invite', { user: other.name }, 403)
+  const guest = await request('party', { action: 'redeem', code }, other)
+  assert.equal(guest.joined, world)
+  assert.equal(guest.worlds[0].invited, false)
+  assert.ok(!JSON.stringify(guest).includes(code))
+  await api(other, 'share', {}, 403)
+  await api(other, 'unshare', {}, 403)
+  await api(other, 'rotate', {}, 403)
+  await api(other, 'ticket')
+  const contenders = [await account('飞羽'), await account('豆豆')]
+  const races = await Promise.all(
+    contenders.map((c) => request('party', { action: 'redeem', code }, c, [200, 409])),
+  )
+  assert.equal(races.filter((r) => r.joined === world).length, 1)
+  assert.equal(races.filter((r) => r.error?.includes('已满')).length, 1)
+  const winner = contenders[races.findIndex((r) => r.joined === world)]
+  assert.equal((await api(winner, 'redeem', { code })).worlds[0].members.length, 4)
+  await api(winner, 'leave')
+  await api(owner, 'remove', { user: other.name })
+  await api(other, 'ticket', {}, 403)
+  await api(other, 'redeem', { code }, 410)
+  assert.equal((await api(owner, 'list')).worlds[0].share, undefined)
 
   async function connect(user, ticket, allowed = true, origin = site) {
     ticket ??= (await api(user, 'ticket')).ticket

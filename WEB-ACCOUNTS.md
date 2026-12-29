@@ -12,7 +12,9 @@
 
 ## 森林联机测试版
 
-`ACCOUNTS` 继续负责登录、存档、世界成员和积分。保留 v1 迁移，v2 新增 `ROOMS` 对应的 `ForestRoom`，每个世界使用独立的 SQLite Durable Object。仅受邀账号可加入。客户端通过 `/api/party` 取得短时单次凭证，再通过同源 `/api/party/ws` 建立 WebSocket。仅复制 HTML 无法启用这些功能。[进入网页版好友联机](https://runrunbird.wanglp.org/?panel=friends)，用不同账号创建和接受邀请。网页玩家不需要局域网试玩码。
+`ACCOUNTS` 继续负责登录、存档、世界成员和积分。保留 v1 迁移，v2 新增 `ROOMS` 对应的 `ForestRoom`，每个世界使用独立的 SQLite Durable Object。好友可以通过房主的有效链接、二维码或按账号邀请加入。客户端通过 `/api/party` 取得短时单次凭证，再通过同源 `/api/party/ws` 建立 WebSocket。仅复制 HTML 无法启用这些功能。[进入网页版好友联机](https://runrunbird.wanglp.org/?panel=friends)，用不同账号创建和接受邀请。网页玩家不需要局域网试玩码。
+
+世界邀请由账号服务签发，存放在同一数据库的 `party_shares` 表中。链接使用 `#invite=` 片段，网页读取后从地址栏移除。二维码在浏览器本地绘制。登录成功后客户端向同源 `/api/party` 提交邀请，服务端在同一事务中核对有效期、成员和空位。分享 24 小时后到期，房主可随时关闭或换新。已经加入的账号在链接失效后仍保留世界成员资格。若要取消其资格，请在世界成员列表移除对方，现有分享也会同时失效。
 
 Windows 便携版的 `局域网试玩.cmd` 使用独立数据库和本次启动的 8 位试玩码，限同网段的可信家庭网络。连接没有加密，使用专用测试密码。不要把该入口转发到公网。
 
