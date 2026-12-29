@@ -17,7 +17,7 @@ function saved(w) {
   } catch {}
 }
 export function saveSky(w, r) {
-  if (!w.map.open) return
+  if (!w.map.open || r?.multiplayer) return
   if (!r || r.vitals?.out) {
     storage.removeItem(key(w))
     return

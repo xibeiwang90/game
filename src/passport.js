@@ -20,7 +20,8 @@ const guide = { monster: '跳跃', eagle: '翻滚', hand: '锁定后变向' }
 const levelTag = (b) => 'Lv.' + levelOf(b)
 export function passport({ game, bind, setMode, mode, go }) {
   const team = game.options
-  const scope = account.website ? '本站' : '本机'
+  const scope = account.lan ? '局域网试玩' : account.website ? '本站' : '本机'
+  if (account.lan) $('accountLocation').textContent = '本次试玩使用独立的局域网账号，与网站账号分开。'
   if (account.website)
     $('accountLocation').textContent =
       '账号和存档保存在本站服务器。请使用专用密码，公用设备上玩完请退出登录。'
@@ -209,8 +210,12 @@ export function passport({ game, bind, setMode, mode, go }) {
           ? '勾选下方选项，带上衣橱、进度和 ' + points + ' 积分。'
           : '每位玩家都有独立的进度和积分。'
     $('backProfile').textContent = account.user ? '返回我的档案' : '返回游客档案'
+    if (account.lan) {
+      $('authHint').textContent = '局域网试玩连接未加密。请只在信任的网络使用，注册独立的试玩账号和专用密码。'
+      $('authHint').style.color = '#974203'
+    }
     $('submitLogin').textContent = value ? '注册并登录' : account.user ? '切换账号' : '登录'
-    $('password').autocomplete = value ? 'new-password' : 'current-password'
+    $('password').autocomplete = value || account.lan ? 'new-password' : 'current-password'
     $('username').focus()
   }
   async function enter(method) {

@@ -10,6 +10,12 @@
 
 同一账号同时在两台设备游玩时，旧存档会被拒绝写入，请先在一处保存，再在另一处刷新。当前版本没有找回密码功能。网站与本机便携版分别存档，安装包不会自动上传本机玩家的数据。
 
+## 森林联机测试版
+
+`ACCOUNTS` 继续负责登录、存档、世界成员和积分。保留 v1 迁移，v2 新增 `ROOMS` 对应的 `ForestRoom`，每个世界使用独立的 SQLite Durable Object。仅受邀账号可加入。客户端通过 `/api/party` 取得短时单次凭证，再通过同源 `/api/party/ws` 建立 WebSocket。仅复制 HTML 无法启用这些功能。[进入网页版好友联机](https://runrunbird.wanglp.org/?panel=friends)，用不同账号创建和接受邀请。网页玩家不需要局域网试玩码。
+
+Windows 便携版的 `局域网试玩.cmd` 使用独立数据库和本次启动的 8 位试玩码，限同网段的可信家庭网络。连接没有加密，使用专用测试密码。不要把该入口转发到公网。
+
 ## 更新 Cloudflare 上的网页版
 
 `wrangler.jsonc` 将 Worker `runrunbird` 绑定到 `runrunbird.wanglp.org`。`server/stage-assets.mjs` 只把根目录的 `index.html` 复制到发布目录。`server/worker.mjs` 和本机服务共用账号逻辑，网站数据保存在 `ParrotAccounts` 的 SQLite Durable Object 中。对象以完整的 HTTPS 站点地址命名。更改站点地址、Worker 名称或数据库绑定前，请先规划存档迁移。
@@ -22,7 +28,7 @@ npx wrangler@4.172.1 deploy --dry-run
 npx wrangler@4.172.1 deploy
 ```
 
-要在本机验证 Worker，先启动本地服务，再在另一个终端运行 `node --test tests/cloudflare.mjs`。测试使用独立的本地数据库，不会写入线上账号。
+要在本机验证 Worker，先启动本地服务，再在另一个终端运行 `node --test --test-concurrency=1 tests/cloudflare.mjs tests/party-server.mjs`。测试使用独立的本地数据库，不会写入线上账号。
 
 ```sh
 npx wrangler@4.172.1 dev --local --ip 127.0.0.1 --port 8787 --infer-origin-from-routes=false --var PARROT_PUBLIC_ORIGIN:http://127.0.0.1:8787
@@ -30,7 +36,7 @@ npx wrangler@4.172.1 dev --local --ip 127.0.0.1 --port 8787 --infer-origin-from-
 
 ## 在自己的 Node.js 服务器上部署
 
-准备一个专用域名、有效的 HTTPS 证书和一台能运行 Node.js 22.14 或更高版本的主机。将成品 `index.html`、`serve.mjs`、`server/accounts.mjs` 保持原目录结构放到同一项目目录。在该目录运行服务。下面用示例域名，请替换为自己的域名和数据目录。
+准备一个专用域名、有效的 HTTPS 证书和一台能运行 Node.js 22.14 或更高版本的主机。保留成品 `index.html`、`serve.mjs`、`server/`、`src/`、`package.json` 和 `package-lock.json` 的原目录结构，运行 `npm ci --omit=dev` 后在该目录启动服务。下面用示例域名，请替换为自己的域名和数据目录。
 
 以 Linux 终端为例，仅给这个服务进程设置环境变量。
 
@@ -51,11 +57,20 @@ node serve.mjs
 
 - 站点地址使用小写完整域名，不含末尾斜线、路径、查询参数或通配符。默认 443 端口省略。使用其他 HTTPS 端口时，站点地址与代理保留的 Host 均要带该端口。
 - 给网站单独的可写持久化目录，使用绝对路径，放在网页目录外。首次启动会创建 `site-profiles.sqlite` 并绑定该站点。不要复用本机的 `profiles.sqlite` 所在目录。请定期停服备份网站数据目录。
-- Node 仅监听 `127.0.0.1`。在同一主机的 HTTPS 反向代理上转发根路径和 `/api/` 到该端口。代理应仅接受目标域名，保留 Host，并覆盖 `X-Forwarded-Proto` 为当前连接的真实协议。无需对外开放 Node 端口。
+- 标准部署下 Node 仅监听 `127.0.0.1`。在同一主机的 HTTPS 反向代理上转发根路径和 `/api/` 到该端口。代理应仅接受目标域名，保留 Host，并覆盖 `X-Forwarded-Proto` 为当前连接的真实协议。无需对外开放 Node 端口。
 
 以下为 Nginx 的示例片段，放在该域名已配置证书的 HTTPS `server` 块中。另将 HTTP 入口重定向到固定 HTTPS 域名。
 
 ```nginx
+location = /api/party/ws {
+    proxy_pass http://127.0.0.1:4173;
+    proxy_http_version 1.1;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+    proxy_cache off;
+}
 location / {
     proxy_pass http://127.0.0.1:4173;
     proxy_set_header Host $http_host;
@@ -72,4 +87,4 @@ location / {
 
 工程内运行 `node --test tests/web-accounts.test.mjs` 可在本机验证站点配置、会话、数据隔离与重启读档。装好开发依赖和 Chrome 后运行 `node --test tests/site-browser.mjs` 可用两个独立浏览器上下文模拟站点登录。测试全部使用临时数据库，不连接公网。
 
-这套服务适合单机托管的小范围试玩。积分由游戏客户端上报的宝藏记录计算，仅用于个人档案。当前版本没有权威排行榜或实时多人同步，正式面向公众运营前还需评估注册限流、容量、隐私与备份恢复。
+这套服务适合单机托管的小范围试玩。单人进度依赖客户端存档。联机房间由服务器裁定豆子归属、排名和奖励，校验位置和速度，但没有完整重演所有障碍碰撞。正式面向公众运营前还需评估防作弊、注册限流、容量、隐私与备份恢复。

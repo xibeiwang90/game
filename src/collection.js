@@ -66,5 +66,6 @@ export const items = [
   dye('onyx', '曜石流金', 82, 0x282642, 0xffc442, 0x100c21),
   dye('snowfall', '雪山月光', 66, 0xf4faff, 0xdbfff4, 0x7892d4),
   dye('nebula', '星云紫夜', 90, 0x392799, 0x4dd1ff, 0xf039ae),
+  { ...piece('laurel', '翡翠桂冠', 0, 'head', 'laurel', 0x12bfa9, 0xffed85, 0xf74969), prize: true },
 ]
 export const byId = new Map(items.map((p) => [p.id, p]))

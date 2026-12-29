@@ -21,10 +21,12 @@
   },
   "durable_objects": {
     "bindings": [
-      { "name": "ACCOUNTS", "class_name": "ParrotAccounts" }
+      { "name": "ACCOUNTS", "class_name": "ParrotAccounts" },
+      { "name": "ROOMS", "class_name": "ForestRoom" }
     ]
   },
   "migrations": [
-    { "tag": "v1", "new_sqlite_classes": ["ParrotAccounts"] }
+    { "tag": "v1", "new_sqlite_classes": ["ParrotAccounts"] },
+    { "tag": "v2", "new_sqlite_classes": ["ForestRoom"] }
   ]
 }

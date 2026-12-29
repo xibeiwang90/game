@@ -11,6 +11,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { starArt } from './star-art.js'
 import { mischiefArt } from './mischief-art.js'
 import { wearAccessory, registerFlock } from './accessories.js'
+import { partyView } from './party-view.js'
 import { wardrobe } from './purse.js'
 import hero from '../assets/parrot.glb'
 import shell from '../assets/seed.glb'
@@ -196,7 +197,7 @@ export function createRenderer(canvas) {
 export async function createView(renderer, world, options) {
   const canvas = renderer.domElement
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
-  const { feathers, exit, seeds, obstacles } = world.map,
+  const { feathers, exit, obstacles } = world.map,
     pads = padsOf(world.map)
   const island = world.id === 'island',
     home = world.id === 'home',
@@ -246,6 +247,8 @@ export async function createView(renderer, world, options) {
   const fx = effects(scene),
     mask = radialMask(1.75)
   let bird,
+    birdId,
+    foodId = options.food,
     mixer,
     head,
     tail,
@@ -264,7 +267,7 @@ export async function createView(renderer, world, options) {
       }
     })
   function setAccessory(item) {
-    wearAccessory(bird, options.bird, item)
+    wearAccessory(bird, birdId, item)
   }
   function setBird(id) {
     if (bird) {
@@ -273,6 +276,7 @@ export async function createView(renderer, world, options) {
       pivot.remove(bird)
     }
     const data = cast[id]
+    birdId = id
     bird = data.scene
     pivot.add(bird)
     wearAccessory(bird, id, wardrobe().outfit)
@@ -312,6 +316,7 @@ export async function createView(renderer, world, options) {
     return mounts.get(id).clone()
   }
   function setFood(id) {
+    foodId = id
     wheelAngle = 0
     seedSpin.identity()
     for (const g of holders) {
@@ -332,6 +337,7 @@ export async function createView(renderer, world, options) {
     old = seedHolder()
   const shadow = ellipse(mask, 0x653b17),
     feet = ellipse(mask, 0x4e2310)
+  const friends = partyView(scene, cast, mount, shadow)
   feet.scale.set(1.24, 0.87, 1)
   feet.material.opacity = 0.8
   scene.add(shadow, feet)
@@ -451,11 +457,23 @@ export async function createView(renderer, world, options) {
   const sprite = new T.Sprite(halo)
   sprite.scale.setScalar(1.14)
   token.add(sprite)
-  const tokens = seeds.map((p) => {
-    const m = token.clone()
-    scene.add(m)
-    return m
-  })
+  // The race can replace the ground-only layout while the view is alive.
+  // Share meshes between both courses and brighten the high-altitude line.
+  const skyKernel = token.children[0].material.clone()
+  skyKernel.emissive.set(0xffa31a)
+  skyKernel.emissiveIntensity = 1.36
+  const skyGlow = halo.clone()
+  skyGlow.color.set(0xffed7f)
+  skyGlow.opacity = 0.95
+  const tokens = []
+  function growPool(size) {
+    while (tokens.length < size) {
+      const m = token.clone()
+      scene.add(m)
+      tokens.push(m)
+    }
+  }
+  growPool(world.map.seeds.length)
   const evening = {
     fog: new T.Color(0xffbac3),
     ambient: new T.Color(0xffccde),
@@ -508,7 +526,11 @@ export async function createView(renderer, world, options) {
     rim.intensity = (home ? 1.19 : forest ? 1.52 : snow ? 1.28 : 1.83) + dusk * 1.26
     const playing = !['menu', 'help', 'choose', 'profile'].includes(state)
     const meeting = state === 'quest'
-    const wheel = options.food !== 'seed'
+    const chosenBird = run.multiplayer?.bird || options.bird
+    const chosenFood = run.multiplayer?.food || options.food
+    if (birdId !== chosenBird) setBird(chosenBird)
+    if (foodId !== chosenFood) setFood(chosenFood)
+    const wheel = chosenFood !== 'seed'
     const airborne = !!run.wing
     const gliding = !!run.wing?.exhausted
     const goal = airborne ? 1 : 0
@@ -727,15 +749,25 @@ export async function createView(renderer, world, options) {
       }
     }
     light.visible = open && !(options.story && finale)
-    for (let i = 0; i < seeds.length; i++) {
+    const seeds = world.map.seeds
+    growPool(seeds.length)
+    for (let i = 0; i < tokens.length; i++) {
       const p = seeds[i],
-        m = tokens[i],
-        d = dist(p, run)
-      m.visible = playing && !meeting && d < 40 && !run.picked.has(p.id)
+        m = tokens[i]
+      if (!p) {
+        m.visible = false
+        continue
+      }
+      const high = !!p.air
+      const d = dist(p, run)
+      m.visible = playing && !meeting && d < (high ? 90 : 40) && !run.picked.has(p.id)
       if (!m.visible) continue
+      m.children[0].material = high ? skyKernel : token.children[0].material
+      m.children[2].material = high ? skyGlow : halo
+      m.children[2].scale.setScalar(high ? 1.82 : 1.14)
       m.position.set(p.x, p.y + sin(t * 3.4 + i) * 0.087, p.z)
       m.rotation.set(0, t * 2 + i, -0.3 + 0.16 * sin(t * 3 + i))
-      m.scale.setScalar((1 - smooth((d - 34) / 6)) * 1.24)
+      m.scale.setScalar(high ? (1 - smooth((d - 75) / 15)) * 1.56 : (1 - smooth((d - 34) / 6)) * 1.24)
     }
     if (dt && playing && !fall && !run.done && !run.vitals?.out && !air && speed > 2 && (dust -= dt) < 0) {
       dust = spin ? 0.05 : 0.122
@@ -821,9 +853,10 @@ export async function createView(renderer, world, options) {
     drawMischief(run, dt, t, state)
     drawStars(run, t, camera, playing && !meeting)
     rings?.(run, t, playing)
-    treasures?.update(run, t, playing, camera)
+    treasures?.update(run, t, playing && !run.multiplayer?.racing, camera)
     traces(run, t)
     scenery(camera, run, t)
+    friends.draw(run, camera, t, dt, w, h)
     renderer.render(scene, camera)
   }
   function event(name, run, p) {
@@ -866,9 +899,10 @@ export async function createView(renderer, world, options) {
   }
   // Release the old world's GPU buffers when switching scenes, including shared texture maps.
   function dispose() {
+    friends.clear()
     mixer.stopAllAction()
     mixer.uncacheRoot(bird)
-    const resources = new Set()
+    const resources = new Set([skyKernel, skyGlow, token.children[0].material, halo])
     for (const obj of [scene, ...Object.values(cast).map((g) => g.scene), ...mounts.values()])
       obj.traverse((node) => {
         if (node.geometry) resources.add(node.geometry)

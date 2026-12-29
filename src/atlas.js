@@ -166,7 +166,8 @@ export function travelUI({ game: r, world, mode, setMode, bind, input, refresh }
     else if (r.trip) input.look.align(r.trip.heading)
   }
   function open() {
-    if ((!r.trip && !r.map.open) || !['menu', 'play', 'pause'].includes(mode()) || r.done) return
+    if (r.multiplayer || (!r.trip && !r.map.open) || !['menu', 'play', 'pause'].includes(mode()) || r.done)
+      return
     origin = mode()
     const w = world()
     $('atlasTabs').hidden = !w.map.open
@@ -280,6 +281,8 @@ export function travelUI({ game: r, world, mode, setMode, bind, input, refresh }
   })
   window.addEventListener('keydown', (e) => {
     if (
+      r.multiplayer ||
+      mode() === 'party' ||
       mode() === 'profile' ||
       mode() === 'shop' ||
       e.ctrlKey ||

@@ -38,6 +38,10 @@ test('buy at the listed price once, change, remove and re-equip freely', () => {
   const store = guest()
   assert.equal(selectAccessory('missing', store), null)
   for (const item of items) {
+    if (item.prize) {
+      assert.equal(selectAccessory(item.id, store), null)
+      continue
+    }
     for (let i = 0; i < item.price - 1; i++) reward('seed', store)
     if (item.price) {
       const before = wardrobe(store)
@@ -54,7 +58,7 @@ test('buy at the listed price once, change, remove and re-equip freely', () => {
   }
   assert.deepEqual(
     wardrobe(store).owned,
-    items.map((i) => i.id),
+    items.filter((i) => !i.prize).map((i) => i.id),
   )
   assert.equal(wardrobe(guest()).owned.length, 0)
 })

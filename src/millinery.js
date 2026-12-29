@@ -6,6 +6,34 @@ export function millinery(frame, [eye, , , , width, , seat, crest], { shape, col
   const k = width / 82,
     x = eye - (crest - seat > 32 ? 16 : 29),
     y = seat - 13
+  if (shape === 'laurel') {
+    // Emerald leaves rise from a fine gold band. The gemstone is visible from
+    // the front, with a second clasp facing the player's chase camera.
+    const r = width * 0.64
+    frame.ring(x, y + 5, 0, r, 5, trim, PI / 2)
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 7; i++) {
+        const a = (side * (i + 0.5) * PI) / 7
+        const a1 = a + side * 0.04
+        frame.oval(
+          x + r * cos(a),
+          y + 17 + 5 * cos(a),
+          r * sin(a),
+          11,
+          39 * k,
+          18,
+          base,
+          -side * 0.55,
+          -a1,
+          0,
+        )
+        frame.oval(x + (r + 3) * cos(a), y + 11, (r + 3) * sin(a), 7, 21 * k, 14, trim, side * 0.46, -a1, 0)
+      }
+      frame.oval(x + side * r, y + 14, 0, 17, 24, 23, trim)
+      frame.oval(x + side * (r + 6), y + 14, 0, 12, 17, 15, accent)
+    }
+    return
+  }
   if (shape === 'flower') {
     // A little headband with an asymmetric spray over the left temple.
     const path = new T.CatmullRomCurve3([

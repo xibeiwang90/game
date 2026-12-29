@@ -1,0 +1,520 @@
+/* Friends lobby and shared-world controls */
+body:not([data-mode='menu']) #friendsOpen,
+body:not([data-party]) #flHud,
+body[data-mode='party'] #tools,
+body[data-party] :is(#objective, #atlasOpen, #treasureButton, #guide, #pocket) {
+  display: none !important;
+}
+#friendsOpen,
+#flActions button,
+#flRoster {
+  position: absolute;
+  pointer-events: auto;
+  color: #fff;
+  border: 2px solid #fffde6;
+  border-radius: 2.5em;
+  box-shadow:
+    inset 0 -3px #042c4833,
+    0 3px #044358,
+    0 5px 10px #032e4436;
+  background: linear-gradient(#138fa3, #006877);
+  padding: 0.55em 1em 0.68em;
+  gap: 0.42em;
+  font-size: clamp(13px, 2vh, 21px);
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+#friendsOpen {
+  top: calc(100% + 0.95em);
+  right: 0;
+  background: linear-gradient(#36be8c, #008875);
+  letter-spacing: 0.055em;
+  text-shadow: 0 2px #06595666;
+}
+#friendsOpen svg {
+  width: 1.46em;
+  height: 1.46em;
+}
+#flock {
+  margin: auto;
+  border: 3px solid #fff7d2;
+  border-radius: 1.65em;
+  padding: 0;
+  width: min(94vw, 34em);
+  max-width: none;
+  max-height: min(92dvh, 47em);
+  color: #0b4255;
+  background: #fff9e2;
+  box-shadow:
+    0 0 0 4px #055064,
+    0 9px #063043,
+    0 1em 3em #002d49a1;
+  font: inherit;
+  font-size: clamp(14px, 2.15vh, 19px);
+  line-height: 1.45;
+  overflow: hidden;
+  touch-action: pan-y;
+}
+#flock[open] {
+  display: flex;
+  flex-direction: column;
+}
+#flock::backdrop {
+  background: #062f48a6;
+  backdrop-filter: blur(6px);
+}
+#flock header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5em;
+  color: white;
+  background:
+    radial-gradient(ellipse at 85% -50%, #70efc4a0, transparent 55%),
+    linear-gradient(125deg, #03516a, #008678);
+  border-bottom: 4px solid #ffcf5d;
+  padding: 0.85em 1.32em;
+}
+#flock header > div {
+  min-width: 0;
+}
+#flock header small {
+  color: #bcfff1;
+  font-size: 0.8em;
+  letter-spacing: 0.07em;
+}
+#flock h2 {
+  margin: 0.07em 0 0;
+  font-size: 1.55em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+#flClose {
+  flex: none;
+  width: 1.75em;
+  height: 1.75em;
+  font-size: 1.35em;
+  line-height: 1;
+  background: #03506bbb;
+  border-radius: 50%;
+  border: 2px solid #e4fff8;
+}
+#flContent {
+  padding: 1em 1.35em;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+#flock .flHero {
+  background:
+    linear-gradient(90deg, #003954ec, #06424a90 61%, #05577106),
+    var(--forest-img) center 50% / cover;
+  color: #fff;
+  border-radius: 1em;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 1em 1.18em;
+  min-height: 6.7em;
+  gap: 0.35em;
+  text-shadow: 0 2px 5px #002641;
+}
+.flHero strong {
+  font-size: 1.45em;
+  color: #fff6b8;
+}
+.flHero span,
+.flHint {
+  font-size: 0.92em;
+  line-height: 1.62;
+}
+.flHint {
+  color: #376475;
+  margin: 0.85em 0 0.22em;
+}
+#flock footer {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.65em;
+  padding: 0.85em 1.35em 1.1em;
+  border-top: 2px solid #e6dcb8;
+  background: #fff3cd;
+}
+#flock h3 {
+  font-size: 1em;
+  margin: 1.1em 0 0.53em;
+  color: #066973;
+}
+#flock h3:first-child {
+  margin-top: 0;
+}
+#flock .flBtn {
+  background: linear-gradient(#1bb7a2, #008677);
+  color: white;
+  padding: 0.66em 1.1em;
+  min-height: 2.7em;
+  border-radius: 1.6em;
+  line-height: 1.2;
+  box-shadow: 0 3px #035865;
+  white-space: nowrap;
+  flex: none;
+  touch-action: manipulation;
+}
+#flock .flBtn.sun,
+#flActions #flReady {
+  background: linear-gradient(#fff080, #ffbd36);
+  color: #704108;
+  box-shadow:
+    inset 0 -2px #ffac26,
+    0 3px #965115;
+}
+#flock .flBtn.secondary {
+  background: #d4f3ef;
+  color: #005b67;
+  box-shadow: 0 3px #87c6c0;
+}
+#flock .flBtn.link {
+  background: transparent;
+  box-shadow: none;
+  color: #31707d;
+  padding: 0.45em 0.6em;
+  font-size: 0.9em;
+}
+#flock[aria-busy='true'] button {
+  pointer-events: none;
+  opacity: 0.7;
+}
+#flock :focus-visible {
+  outline: 3px solid #f39725;
+  outline-offset: 1px;
+}
+#flNote {
+  color: #754308;
+  background: #ffe8ae;
+  padding: 0.46em 1.5em;
+  font-size: 0.92em;
+}
+.flRow,
+.flMember,
+.flRank {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.62em;
+  text-align: left;
+}
+.flRow {
+  margin: 0 0 0.6em;
+  padding: 0.65em 1em;
+  border-radius: 1em;
+  background: #fffefa;
+  border: 2px solid #b4deda;
+  box-shadow: 0 2px #afd8ce;
+}
+.flRow > div,
+.flMember strong,
+.flRank strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.flRow strong,
+.flRow small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.flRow small,
+.flMember small {
+  color: #49717a;
+}
+.flRow b {
+  color: #008872;
+}
+.flMembers,
+.flStandings {
+  padding: 0.38em 0.82em;
+  background: #fffefa;
+  border-radius: 0.9em;
+  border: 2px solid #e4e4cc;
+}
+.flMember {
+  min-height: 2.55em;
+}
+.flMember + .flMember {
+  border-top: 1px solid #dde5d6;
+}
+.flDot {
+  width: 0.79em;
+  height: 0.79em;
+  border-radius: 50%;
+  flex: none;
+  box-shadow:
+    0 0 0 1.5px #023c5852,
+    inset 0 2px #ffffff65;
+}
+.flForm {
+  margin: 1em 0 0.26em;
+  display: flex;
+  align-items: flex-end;
+  gap: 0.52em;
+}
+.flForm label {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  gap: 0.4em;
+  font-size: 0.92em;
+  color: #06586a;
+}
+.flForm input {
+  border: 2px solid #88bec3;
+  border-radius: 0.8em;
+  background: #fff;
+  font: inherit;
+  font-size: max(16px, 1em);
+  color: #05394c;
+  padding: 0.56em 0.78em;
+  height: 2.8em;
+  user-select: text;
+  -webkit-user-select: text;
+  touch-action: auto;
+  width: 100%;
+}
+.flRank {
+  padding: 0.32em 0.12em;
+  white-space: nowrap;
+}
+.flRank.me {
+  color: #008b75;
+}
+.flStandings {
+  margin-top: 0.65em;
+}
+#flActions {
+  position: absolute;
+  display: flex;
+  gap: 0.42em;
+  right: max(var(--gap), env(safe-area-inset-right));
+  top: calc(var(--gap) + var(--round) + 0.85em);
+  align-items: flex-end;
+  flex-direction: column;
+}
+#flActions button {
+  position: static;
+  padding: 0.5em 0.85em;
+  max-width: 12em;
+}
+#flRoster {
+  top: max(var(--gap), env(safe-area-inset-top));
+  left: max(var(--gap), env(safe-area-inset-left));
+  display: block;
+  background: linear-gradient(#06425bf0, #043149ed);
+  border-radius: 1.05em;
+  width: 12.5em;
+  padding: 0.52em 0.82em;
+  font-size: clamp(12px, 1.84vh, 19px);
+}
+body[data-party] #counter {
+  display: none !important;
+}
+#flStatus {
+  color: #82ffdd;
+  display: block;
+  text-align: left;
+  padding: 0 0 0.26em;
+  border-bottom: 1px solid #ffffff45;
+}
+#flRanks .flRank {
+  font-size: 0.95em;
+  padding: 0.19em 0;
+  gap: 0.43em;
+}
+#flRanks .me {
+  color: #ffdf60;
+}
+#flRanks small {
+  color: #9edcd6;
+}
+#flRanks .flDot {
+  box-shadow: 0 0 0 1px white;
+}
+#flCount {
+  position: absolute;
+  left: 50%;
+  top: 33%;
+  transform: translate(-50%, -50%);
+  color: #fff8ae;
+  font-size: clamp(56px, 12vh, 144px);
+  line-height: 1;
+  text-shadow:
+    0 4px #0a5055,
+    0 0 17px #053e55;
+  -webkit-text-stroke: 2px #05565d;
+}
+@media (max-width: 770px), (max-height: 560px) {
+  #friendsOpen {
+    font-size: 12px;
+    padding: 0.56em 0.9em;
+    top: calc(100% + 0.85em);
+  }
+  #flRoster {
+    width: 10.6em;
+    font-size: 11px;
+    padding: 0.38em 0.56em;
+  }
+  #flActions button {
+    font-size: 12px;
+    min-height: 34px;
+  }
+  #flActions {
+    gap: 0.38em;
+  }
+  #flock {
+    font-size: 14px;
+    max-height: 94dvh;
+  }
+  #flock header {
+    padding: 0.55em 1em;
+  }
+  #flContent {
+    padding: 0.78em 1em;
+  }
+  #flock footer {
+    padding: 0.72em 0.86em 0.9em;
+    gap: 0.4em;
+  }
+  #flock .flBtn {
+    padding: 0.5em 0.84em;
+  }
+  #flock h2 {
+    font-size: 1.32em;
+  }
+  #flock .flHero {
+    min-height: 5.2em;
+  }
+}
+@media (max-aspect-ratio: 103/100) {
+  #passportMenu #friendsOpen {
+    position: static;
+    padding: 0 0.55em;
+    min-height: 2.85em;
+    gap: 0.26em;
+    font-size: 12px;
+    letter-spacing: 0;
+  }
+  #friendsOpen svg {
+    height: 1.22em;
+    width: 1.22em;
+  }
+  #flActions {
+    top: calc(max(var(--gap), env(safe-area-inset-top)) + var(--round) + 0.72em);
+  }
+  body[data-party] #radar {
+    top: auto;
+    bottom: calc(22vh + 4.6em);
+  }
+  body[data-party] #balance {
+    top: calc(var(--gap) + 3.6em);
+  }
+}
+@media (max-height: 510px) and (orientation: landscape) {
+  #flRoster {
+    font-size: 10px;
+    top: 8px;
+    left: max(8px, env(safe-area-inset-left));
+  }
+  #flRanks .flRank {
+    padding: 0;
+  }
+  #flActions {
+    top: max(9px, env(safe-area-inset-top));
+    right: calc(3.65 * var(--round) + var(--gap));
+    flex-direction: row;
+    gap: 0.28em;
+  }
+  #flActions button {
+    padding: 0.25em 0.55em;
+    font-size: 11px;
+  }
+  #flPanelOpen svg {
+    display: none;
+  }
+  #flock header {
+    padding: 0.32em 1em;
+  }
+  #flock header small {
+    display: none;
+  }
+  #flock footer {
+    padding: 0.41em 1em 0.56em;
+  }
+  #flock .flHero {
+    min-height: 0;
+    padding: 0.64em 1em;
+  }
+  body[data-party] #navigate {
+    display: none !important;
+  }
+}
+
+@media (pointer: fine) {
+  body[data-party] #hud #takeoff {
+    top: calc(var(--gap) + var(--round) + 11px);
+    right: var(--gap);
+  }
+  #flActions {
+    right: calc(var(--gap) + clamp(134px, 19vh, 198px));
+  }
+}
+@media (pointer: fine) and (max-width: 850px) {
+  body[data-party] #hud #takeoff {
+    top: calc(var(--gap) + var(--round) + 11px);
+  }
+  #flActions {
+    right: var(--gap);
+    top: calc(var(--gap) + var(--round) + 67px);
+  }
+}
+@media (max-aspect-ratio: 103/100) {
+  body[data-party] #balance {
+    top: calc(var(--gap) + 6.4em);
+  }
+  body[data-party] #flRoster {
+    width: 10em;
+  }
+  #flRoster #flRanks small {
+    color: #70ffb9;
+  }
+}
+@media (max-width: 360px) and (orientation: portrait) {
+  body[data-party] #balance {
+    top: calc(var(--gap) + 9.4em);
+  }
+}
+
+.flCredit {
+  float: right;
+  color: #80520b;
+  font-size: 0.9em;
+  background: #ffe392;
+  border-radius: 3em;
+  padding: 0.25em 0.7em;
+}
+#flContent .flCredit + h3 {
+  margin-top: 0.22em;
+}
+@media (max-aspect-ratio: 103/100) {
+  #flActions #flReady svg {
+    display: none;
+  }
+  #flActions #flReady {
+    padding: 0.46em 0.7em;
+  }
+}

@@ -174,6 +174,18 @@ function hat(shape, a, b, c) {
             dot(20, 32, 3, b, 'none'),
         ) + dot(50, 30, 10, c)
       )
+    case 'laurel':
+      return (
+        leftRight(
+          path('M48 49Q12 49 9 13Q16 35 48 41Z', b) +
+            path(
+              'M19 32Q3 28 5 9Q23 13 19 32 M30 42Q13 48 5 34Q19 27 30 42 M25 33Q15 19 29 9Q39 20 25 33 M40 42Q29 30 42 20Q51 31 40 42',
+              a,
+            ),
+        ) +
+        dot(50, 44, 12, b) +
+        dot(50, 44, 7, c)
+      )
     case 'crown':
       return (
         path('M12 16 32 31 50 7 68 31 88 16 79 55H21Z', a) +

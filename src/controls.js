@@ -90,7 +90,12 @@ export function controls(game, mode, commands) {
     }
   }
   window.addEventListener('keydown', (e) => {
-    if (e.metaKey || e.altKey || ['loading', 'choose', 'quest', 'atlas', 'profile', 'shop'].includes(mode()))
+    if (
+      e.metaKey ||
+      e.altKey ||
+      ['loading', 'choose', 'quest', 'atlas', 'profile', 'shop', 'party'].includes(mode()) ||
+      game.multiplayer?.locked
+    )
       return
     const k = e.code,
       active = mode() === 'play'
@@ -193,7 +198,15 @@ export function controls(game, mode, commands) {
     MOVE.classList.toggle('steering', moving)
     MOVE.classList.toggle('boosting', d >= 0.95)
     if (moving) MOVE.style.setProperty('--bearing', Math.atan2(dx, -dy) + 'rad')
-    const pace = !moving ? '停下' : d >= 0.95 ? '冲刺' : d * SPRINT > CRUISE ? '加速' : d < 0.36 ? '慢走' : '巡航'
+    const pace = !moving
+      ? '停下'
+      : d >= 0.95
+        ? '冲刺'
+        : d * SPRINT > CRUISE
+          ? '加速'
+          : d < 0.36
+            ? '慢走'
+            : '巡航'
     if (dial.dataset.pace !== pace) dial.dataset.pace = pace
   }
   MOVE.addEventListener('pointerdown', (e) => {

@@ -12,6 +12,9 @@
     "test:sky": "node tests/sky.mjs && node tests/sky.mjs --touch",
     "test:wardrobe": "node tests/wardrobe.mjs",
     "test:profiles": "node --test tests/accounts.mjs tests/profiles.mjs",
+    "portable": "node server/bundle-portable.mjs",
+    "test:party": "node --test tests/party-server.mjs && node tests/party-browser.mjs && node tests/party-rejoin.mjs",
+    "test:party-server": "node --test tests/party-server.mjs",
     "test:trials": "node tests/trials.mjs",
     "test:browser": "node tests/browser.mjs && node tests/browser.mjs --touch",
     "test:dodge": "node tests/dodge-plan.mjs && node tests/dodge.mjs && node tests/dodge-touch.mjs",
@@ -22,7 +25,8 @@
     "start": "node serve.mjs"
   },
   "dependencies": {
-    "three": "0.180.0"
+    "three": "0.180.0",
+    "ws": "8.23.1"
   },
   "devDependencies": {
     "esbuild": "0.25.11",

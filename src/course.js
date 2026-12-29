@@ -280,6 +280,7 @@ export class Run {
     return (speed * speed) / (2 * GRAVITY) - speed / 240
   }
   beginJump() {
+    if (this.multiplayer?.locked) return
     if (
       this.vitals?.out ||
       this.charging ||
@@ -309,6 +310,7 @@ export class Run {
     if (!this.spin && (!this.air || this.coyote > 0)) this.press('jump', power)
   }
   press(key, power = 0) {
+    if (this.multiplayer?.locked) return
     if (
       this.done ||
       this.vitals?.out ||
@@ -409,6 +411,11 @@ export class Run {
   }
   collect() {
     if (this.vitals?.out || this.done) return
+    // Shared beans are owned by the room. Only a confirmed pickup grants stamina.
+    if (this.multiplayer) {
+      visitRing(this)
+      return
+    }
     this.vitals?.collect(this)
     const { seeds, feathers, exit } = this.map
     const magnet = this.options.bird === 'lovebird' ? 2.65 : 1.22

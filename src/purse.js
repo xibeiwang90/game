@@ -203,7 +203,7 @@ export function selectAccessory(id, store = storage) {
   const data = wardrobe(store)
   const bought = !data.owned.includes(id)
   if (bought) {
-    if (data.coins < item.price) return null
+    if (item.prize || data.coins < item.price) return null
     data.coins -= item.price
     data.spent += item.price
     data.owned.push(id)

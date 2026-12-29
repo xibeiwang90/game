@@ -5,6 +5,14 @@ const tau = 2 * PI,
 const ink = '#053e51',
   cream = '#fff9d8'
 
+// Use the same accent for each friend above the bird, on the map and in the score list.
+const accents = ['#52efff', '#ff91be', '#ffda60', '#ac91ff', '#72f4b2', '#ffa675', '#a0ddff', '#daff70']
+export function friendColor(user) {
+  let index = 0
+  for (const letter of user) index = (index * 31 + letter.codePointAt(0)) % accents.length
+  return accents[index]
+}
+
 function disk(c, x, y, r, fill, edge, width) {
   c.beginPath()
   c.arc(x, y, r, 0, tau)
@@ -26,6 +34,45 @@ function stroke(c, x, z, X, Z, color, width) {
   c.moveTo(x, z)
   c.lineTo(X, Z)
   c.stroke()
+}
+
+function friendDots(c, friends, run, scale, yaw, occupied) {
+  const cs = cos(yaw),
+    sn = sin(yaw)
+  for (const p of friends.players) {
+    if (p.user === friends.me) continue
+    const dx = (p.x - run.x) * scale,
+      dz = (p.z - run.z) * scale
+    const distance = Math.hypot(dx, dz)
+    const direction = Math.atan2(dz * cs - dx * sn, dx * cs + dz * sn)
+    // The map covers about 300 m. Give adjacent riders enough room to be seen
+    // clear of the player's pointer, and keep distant riders on the rim.
+    let x, y
+    for (const spread of [0, 1, -1, 2, -2, 3, -3]) {
+      const r = Math.min(153, Math.max(45, distance))
+      const a = direction + spread * (34 / r)
+      x = r * cos(a)
+      y = r * sin(a)
+      if (!occupied.some((q) => Math.hypot(q.x - x, q.y - y) < 33)) break
+    }
+    occupied.push({ x, y })
+    const color = p.online === false ? '#a1b9be' : friendColor(p.user)
+    c.save()
+    c.translate(x, y)
+    c.rotate(distance > 153 ? direction + PI / 2 : (p.heading || 0) - yaw)
+    c.beginPath()
+    c.moveTo(-10, -8)
+    c.lineTo(0, -25)
+    c.lineTo(10, -8)
+    c.strokeStyle = ink
+    c.lineWidth = 6
+    c.stroke()
+    c.fillStyle = color
+    c.fill()
+    disk(c, 0, 0, 16, cream, ink, 4)
+    disk(c, 0, 0, 12, color, ink, 2)
+    c.restore()
+  }
 }
 
 // Cache the whole chart in world coordinates, including the route through
@@ -215,17 +262,28 @@ export function createMap(canvas, world) {
   c.lineJoin = c.lineCap = 'round'
   c.imageSmoothingQuality = 'high'
 
-  let lastX, lastZ, lastHeading, lastYaw, lastMask
+  let lastX, lastZ, lastHeading, lastYaw, lastMask, lastFriends
   return (run, yaw = 0) => {
     let mask = run.trip ? (run.trip.next * 4 + run.trip.parts) * 8 : 0
     if (run.map.open) mask = (run.focus + 1) * 1024 + run.rings.size
     for (const i of run.feathers) mask |= 1 << i
+    const friends = run.multiplayer?.players && run.multiplayer
+    const goal = run.map.open && (friends?.target || (friends?.racing ? null : run.target))
+    // A stationary player still needs updates when a friend moves or a scoring area rotates.
+    const dots =
+      friends &&
+      [
+        goal?.x,
+        goal?.z,
+        ...friends.players.map((p) => [p.user, p.x, p.z, p.heading, p.online].join(',')),
+      ].join('|')
     if (
       run.x === lastX &&
       run.z === lastZ &&
       run.heading === lastHeading &&
       yaw === lastYaw &&
       mask === lastMask &&
+      dots === lastFriends &&
       !run.trip?.multi
     )
       return
@@ -234,6 +292,7 @@ export function createMap(canvas, world) {
     lastHeading = run.heading
     lastYaw = yaw
     lastMask = mask
+    lastFriends = dots
     const scale =
       run.trip || run.map.open
         ? world.zoom
@@ -310,8 +369,8 @@ export function createMap(canvas, world) {
       }
     const occupied = []
     for (const target of run.map.open
-      ? run.target
-        ? [run.target]
+      ? goal
+        ? [goal]
         : []
       : run.trip
         ? open
@@ -355,6 +414,7 @@ export function createMap(canvas, world) {
       } else plume(c, target.i)
       c.restore()
     }
+    if (friends) friendDots(c, friends, run, scale, yaw, occupied)
     c.save()
     c.rotate(run.heading - yaw)
     c.beginPath()

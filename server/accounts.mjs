@@ -1,6 +1,7 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import { Buffer } from 'node:buffer'
 import { promisify } from 'node:util'
+import { createRegistry } from './party-registry.mjs'
 
 export const serviceId = 'macaw-seed-run/accounts-v1'
 const derive = promisify(scrypt)
@@ -90,7 +91,7 @@ function authLimiter() {
   }
 }
 
-export function createAccounts(origin, db, transaction) {
+export function createAccounts(origin, db, transaction, kick = () => {}) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS players (
       id INTEGER PRIMARY KEY,
@@ -114,7 +115,7 @@ export function createAccounts(origin, db, transaction) {
     VALUES (?, ?, ?, ?) ON CONFLICT(name_key) DO NOTHING RETURNING id`)
   const revoke = db.prepare('DELETE FROM sessions WHERE digest = ? OR expires <= ?')
   const issue = db.prepare('INSERT INTO sessions(digest, player, tag, expires) VALUES (?, ?, ?, ?)')
-  const lookup = db.prepare(`SELECT name, data, version, tag FROM sessions
+  const lookup = db.prepare(`SELECT player, name, data, version, tag FROM sessions
     JOIN players ON players.id = sessions.player WHERE digest = ? AND expires > ?`)
   // Check both the browser's cookie and the originating tab's tag at commit time.
   // A late save cannot follow an account switch, even if both versions are zero.
@@ -124,21 +125,33 @@ export function createAccounts(origin, db, transaction) {
     ) RETURNING version`)
   const limited = authLimiter()
   const noMatch = randomBytes(16)
+  const registry = createRegistry(db, transaction)
 
   function current(digest) {
     const row = lookup.get(digest, Date.now())
     return row
-      ? { user: row.name, version: row.version, data: JSON.parse(row.data), session: row.tag }
+      ? {
+          user: row.name,
+          version: row.version,
+          data: JSON.parse(row.data),
+          session: row.tag,
+          ...registry.wallet(row.player),
+        }
       : { user: null }
   }
 
-  async function handle(req, res, path) {
+  function cookieFor(req) {
     const cookie = origin ? '__Host-parrot_session' : 'parrot_session_' + req.socket.localPort
     const pair = req.headers.cookie
       ?.split(';')
       .map((c) => c.trim())
       .find((c) => c.startsWith(cookie + '='))
     const digest = hash(pair?.slice(cookie.length + 1) || '')
+    return { cookie, digest }
+  }
+
+  async function handle(req, res, path) {
+    const { cookie, digest } = cookieFor(req)
     const tag = req.headers['x-parrot-session']
     const setCookie = (token, seconds) =>
       res.setHeader(
@@ -163,7 +176,7 @@ export function createAccounts(origin, db, transaction) {
     )
       throw new ApiError(403, '请从本站游戏页面操作')
     if (path === '/api/me' && req.method === 'GET') return current(digest)
-    if (!['/api/register', '/api/login', '/api/logout', '/api/save', '/api/me'].includes(path))
+    if (!['/api/register', '/api/login', '/api/logout', '/api/save', '/api/me', '/api/party'].includes(path))
       throw new ApiError(404, '没有这个接口')
     if (path === '/api/me' || req.method !== (path === '/api/save' ? 'PUT' : 'POST'))
       throw new ApiError(405, '请求方式不正确')
@@ -171,10 +184,21 @@ export function createAccounts(origin, db, transaction) {
       throw new ApiError(403, origin ? '请从本站游戏页面操作' : '请从本机游戏页面操作')
     const body = await readJSON(req, path === '/api/save' ? 512 * 1024 : 4096)
     const switched = () => new ApiError(409, '登录状态已变化，请刷新页面')
+    if (path === '/api/party') {
+      const row = lookup.get(digest, Date.now())
+      if (!row) throw new ApiError(401, '请先登录')
+      if (tag !== row.tag) throw switched()
+      const result = registry.action(row.player, tag, body)
+      if (result.kick) await kick(result.kick)
+      return result.reply
+    }
     if (path === '/api/logout') {
-      if (tag !== undefined && tag !== current(digest).session) throw switched()
+      const session = current(digest).session
+      if (tag !== undefined && tag !== session) throw switched()
+      const old = session && registry.current(session)
       revoke.run(digest, Date.now())
       setCookie('', 0)
+      if (old) await kick(old)
       return { user: null }
     }
     if (path === '/api/save') {
@@ -182,6 +206,9 @@ export function createAccounts(origin, db, transaction) {
       if (!identity.user) throw new ApiError(401, '请先登录')
       if (tag !== identity.session) throw switched()
       validateSave(body)
+      if (identity.partyEarned)
+        registry.mergeShop(identity.data, body.data, identity.partyEarned, body.partyEarned)
+      else registry.guardPrize(body.data)
       const changed = update.get(JSON.stringify(body.data), body.version, digest, tag, Date.now())
       if (!changed) throw new ApiError(409, '存档已更新，请刷新后再试')
       return { version: changed.version }
@@ -197,6 +224,8 @@ export function createAccounts(origin, db, transaction) {
         throw new ApiError(401, '账号名或密码不正确')
       const token = randomBytes(32).toString('base64url')
       const next = hash(token)
+      const session = current(digest).session
+      const old = session && registry.current(session)
       transaction(() => {
         const row = register ? insert.get(name, key, salt, verifier) : found
         if (!row) throw new ApiError(409, '这个账号名已被使用')
@@ -205,8 +234,15 @@ export function createAccounts(origin, db, transaction) {
         issue.run(next, row.id, randomBytes(16).toString('hex'), now + ttl * 1000)
       })
       setCookie(token, ttl)
+      if (old) await kick(old)
       return current(next)
     })
   }
+  handle.redeem = async (req, world, ticket) => {
+    const result = registry.redeem(world, ticket, cookieFor(req).digest)
+    if (result?.kick) await kick(result.kick)
+    return result?.identity ?? null
+  }
+  handle.credit = registry.credit
   return handle
 }

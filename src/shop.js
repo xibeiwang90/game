@@ -109,7 +109,7 @@ export function setupShop({ game, bind, mode, setMode, view, notice, sound }) {
   function included(p) {
     return (
       (category === 'all' || category === p.slot) &&
-      (!filter || (filter === 'owned' ? data.owned.includes(p.id) : p.price === 0))
+      (!filter || (filter === 'owned' ? data.owned.includes(p.id) : !p.prize && p.price === 0))
     )
   }
   function current() {
@@ -150,7 +150,7 @@ export function setupShop({ game, bind, mode, setMode, view, notice, sound }) {
       const equipped = data.outfit[p.slot] === p.id
       card.setAttribute('aria-pressed', String(p === selected))
       card.classList.toggle('owned', owned)
-      card.classList.toggle('free', !p.price && !owned)
+      card.classList.toggle('free', !p.prize && !p.price && !owned)
       const label = equipped
         ? p.slot === 'plumage'
           ? '已换上'
@@ -159,9 +159,11 @@ export function setupShop({ game, bind, mode, setMode, view, notice, sound }) {
           ? '试穿中'
           : owned
             ? '已拥有'
-            : p.price
-              ? coin + p.price
-              : '免费'
+            : p.prize
+              ? '冠军专属'
+              : p.price
+                ? coin + p.price
+                : '免费'
       if (card.dataset.label !== label) {
         card.dataset.label = label
         card.querySelector('small').innerHTML = label
@@ -195,7 +197,7 @@ export function setupShop({ game, bind, mode, setMode, view, notice, sound }) {
       const dye = item.slot === 'plumage'
       const wearing = data.outfit[item.slot] === item.id,
         owned = data.owned.includes(item.id)
-      action.disabled = !owned && data.coins < item.price
+      action.disabled = !owned && (item.prize || data.coins < item.price)
       $('itemName').textContent = item.name
       $('itemStatus').textContent =
         confirmation ||
@@ -203,13 +205,15 @@ export function setupShop({ game, bind, mode, setMode, view, notice, sound }) {
           ? '使用中，所有鹦鹉通用'
           : owned
             ? '已拥有，随时可以更换'
-            : action.disabled
-              ? '还差 ' + (item.price - data.coins) + ' 积分'
-              : changed > 1
-                ? '只兑换这件，其余继续试穿'
-                : item.price
-                  ? '兑换一次，所有鹦鹉通用'
-                  : '领取后永久拥有')
+            : item.prize
+              ? '在好友抢豆赛夺冠后解锁'
+              : action.disabled
+                ? '还差 ' + (item.price - data.coins) + ' 积分'
+                : changed > 1
+                  ? '只兑换这件，其余继续试穿'
+                  : item.price
+                    ? '兑换一次，所有鹦鹉通用'
+                    : '领取后永久拥有')
       action.innerHTML = wearing
         ? dye
           ? '恢复原色'
@@ -218,13 +222,15 @@ export function setupShop({ game, bind, mode, setMode, view, notice, sound }) {
           ? dye
             ? '换上羽色'
             : '穿上它'
-          : action.disabled
-            ? '积分不足'
-            : item.price
-              ? coin + item.price + (dye ? '　兑换并换色' : '　兑换并穿上')
-              : dye
-                ? '免费领取并换色'
-                : '免费领取并穿上'
+          : item.prize
+            ? '冠军专属'
+            : action.disabled
+              ? '积分不足'
+              : item.price
+                ? coin + item.price + (dye ? '　兑换并换色' : '　兑换并穿上')
+                : dye
+                  ? '免费领取并换色'
+                  : '免费领取并穿上'
     } else {
       $('itemName').textContent = changed ? '试穿搭配' : '当前造型'
       $('itemStatus').textContent =
@@ -278,6 +284,7 @@ export function setupShop({ game, bind, mode, setMode, view, notice, sound }) {
     else render()
   }
   function open(start = 'wear') {
+    if (game.multiplayer) return
     if (!['menu', 'play', 'pause', 'win', 'lost'].includes(mode()) || (game.done && mode() === 'play')) return
     origin = mode()
     source = document.activeElement
@@ -436,6 +443,7 @@ export function setupShop({ game, bind, mode, setMode, view, notice, sound }) {
     open,
     openRecords: () => open('record'),
     inGame: () => origin === 'play',
+    balance,
     clearPreview: () => disposePreview(canvas),
   }
 }

@@ -1,3 +1,4 @@
+import { setupParty } from './party.js'
 import { LAUNCH_COST, SEED_BOOST, LOW } from './endurance.js'
 import { setupShop } from './shop.js'
 import { beginRound, currentRound, finishRound } from './purse.js'
@@ -247,7 +248,7 @@ function refreshTreasure() {
   $('treasureButton').setAttribute('aria-label', '宝藏积分 ' + points + ' 分，查看寻宝线索')
 }
 function start() {
-  if (mode === 'faint') return
+  if (game.multiplayer || mode === 'party' || mode === 'faint') return
   const resume = mode === 'menu' || mode === 'help'
   const data = resume ? resumeData(world) : null
   if (!view) return
@@ -314,6 +315,10 @@ async function home() {
   setMode('menu')
 }
 function pause() {
+  if (game.multiplayer) {
+    if (mode === 'play') party.panel()
+    return
+  }
   if (mode === 'play' && !game.done) {
     if (world.map.region) saveRoute(world, game)
     if (world.map.open) saveSky(world, game)
@@ -324,6 +329,14 @@ function pause() {
 function onEvent(name, p) {
   view.event(name, game, p)
   sound.cue(name === 'feather' ? 'checkpoint' : name, game.picked.size)
+  if (game.multiplayer) {
+    if (name === 'respawn') party.respawn()
+    if (name === 'pickup') {
+      $('score').animate([{ transform: 'scale(1.3)' }, { transform: 'scale(1)' }], { duration: 210 })
+      return
+    }
+    if (name === 'secret' || name === 'finish') return
+  }
   if (name === 'hurt' || name === 'heal') {
     const healed = name === 'heal'
     if (world.map.open) saveSky(world, game)
@@ -439,7 +452,7 @@ function onEvent(name, p) {
     notice('撞树啦！' + action, 1.56)
     return
   }
-  const upgrade = earn(game, name, p)
+  const upgrade = !game.multiplayer && earn(game, name, p)
   if (['progress', 'feather', 'evade', 'pickup'].includes(name)) checkGoals = true
   if (world.map.region && ['spill', 'evade'].includes(name)) saveRoute(world, game)
   if (name === 'progress' || name === 'part') {
@@ -820,13 +833,13 @@ const refreshProfile = passport({
 const tripHud = travelUI({ ...context, world: () => world, input, refresh: () => updateHud(0) })
 const taskTick = missions({ ...context, world: () => world, sound, update: () => updateHud(0) })
 $('takeoff').addEventListener('pointerdown', (e) => {
-  if (mode !== 'play' || e.button !== 0) return
+  if (mode !== 'play' || game.multiplayer?.locked || e.button !== 0) return
   e.preventDefault()
   game.press('fly')
 })
 $('takeoff').addEventListener('click', (e) => {
   e.currentTarget.blur()
-  if (e.detail === 0 && mode === 'play') game.press('fly')
+  if (e.detail === 0 && mode === 'play' && !game.multiplayer?.locked) game.press('fly')
 })
 bind('crossWorld', async () => {
   if (mode !== 'pause') return
@@ -903,10 +916,11 @@ document.addEventListener('fullscreenchange', () =>
   ),
 )
 if (!document.fullscreenEnabled) $('full').hidden = true
-window.addEventListener('blur', pause)
+window.addEventListener('blur', () => (game.multiplayer ? input.release() : pause()))
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
-    pause()
+    if (game.multiplayer) input.release()
+    else pause()
     flush()
   }
 })
@@ -947,8 +961,9 @@ const step = 1 / 120
 function frame(ms) {
   const dt = last ? Math.max(0, Math.min(0.085, (ms - last) * 0.001)) : 0
   last = ms
+  if (game.multiplayer) party.tick(ms)
   if (mode === 'play' || mode === 'faint') {
-    acc += dt
+    if (!game.multiplayer?.locked) acc += dt
     while (acc >= step) {
       game.tick(step, game.vitals?.out ? {} : input.sample(step))
       acc -= step
@@ -969,7 +984,7 @@ function frame(ms) {
     requestAnimationFrame(frame)
     return
   }
-  if (mode === 'atlas' || mode === 'profile' || mode === 'shop') {
+  if (mode === 'atlas' || mode === 'profile' || mode === 'shop' || mode === 'party') {
     requestAnimationFrame(frame)
     return
   }
@@ -990,6 +1005,10 @@ async function select(next, race) {
     }
     renderer ??= createRenderer($('world'))
     world = team.open ? rangeOf(next) : destination(next, team.long, team.dodge)
+    if (game.multiplayer) {
+      world.map.seeds = game.multiplayer.seeds
+      world.map.secrets = []
+    }
     if (race) world = timed(world, race)
     game.reset(world.map)
     $('navigate').hidden = false
@@ -1001,10 +1020,10 @@ async function select(next, race) {
     view = await createView(renderer, world, team)
     game.reset(world.map)
     try {
-      if (!race) storage.setItem('macaw-world', world.id)
+      if (!race && !game.multiplayer) storage.setItem('macaw-world', world.id)
     } catch {}
     view.draw('menu', game, 0, 0, input.look)
-    setMode('menu')
+    if (!game.multiplayer) setMode('menu')
     $('shade').animate([{ backgroundColor: '#fff5d798' }, { backgroundColor: 'transparent' }], {
       duration: 380,
     })
@@ -1015,7 +1034,49 @@ async function select(next, race) {
       '无法加载 3D 画面，请用支持 WebGL 2 的 Chrome 或 Edge 打开。'
   }
 }
+// Keep the single-player selection, loadout and checkpoint outside the network session.
+let previous
+const party = setupParty({
+  game,
+  team,
+  input,
+  setMode,
+  mode: () => mode,
+  notice,
+  shop,
+  sound,
+  enter: async (c) => {
+    previous = { team: { ...team }, world: world.base || world }
+    Object.assign(team, { open: true, story: false, long: false, dodge: false })
+    document.body.dataset.party = 'true'
+    await select(worlds.find((w) => w.id === 'forest'))
+    if (!view) throw new Error('无法进入森林')
+    shop.begin()
+    $('score').textContent = '0'
+    $('total').textContent = ' 积分'
+    $('use').hidden = true
+    game.intro = 2
+    setMode('play')
+    sound.unlock()
+    updateHud(0)
+  },
+  reset() {
+    acc = 0
+    view.event('reset', game)
+    updateHud(0)
+  },
+  exit: async () => {
+    delete document.body.dataset.party
+    for (const k of Object.keys(team)) delete team[k]
+    Object.assign(team, previous.team)
+    game.options = team
+    showTeam()
+    await select(previous.world)
+    previous = null
+  },
+})
 select(world).then(() => {
   frame(performance.now())
+  if (mode === 'menu' && new URLSearchParams(location.search).get('panel') === 'friends') party.open()
   if (mode === 'menu' && new URLSearchParams(location.search).get('panel') === 'wardrobe') shop.open()
 })
