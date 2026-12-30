@@ -1,6 +1,7 @@
 import { DurableObject } from 'cloudflare:workers'
 import { ApiError, createAccounts, serviceId } from './accounts.mjs'
 import { PartyHost, handshake } from './party-host.mjs'
+import { gameAsset } from './game-assets.mjs'
 
 const security = {
   'X-Content-Type-Options': 'nosniff',
@@ -153,10 +154,11 @@ export default {
     }
     // One SQLite database and one login limiter per site, shared across regions.
     if (url.pathname.startsWith('/api/')) return env.ACCOUNTS.getByName(origin).fetch(request)
-    if (!['GET', 'HEAD'].includes(request.method) || !['/', '/index.html'].includes(url.pathname))
-      return new Response(null, { status: 404 })
+    const file = gameAsset(url.pathname, request.method)
+    if (!file) return new Response(null, { status: 404 })
     const asset = await env.ASSETS.fetch(request)
     const response = new Response(asset.body, asset)
+    if (asset.ok) response.headers.set('Content-Type', file.type)
     for (const [name, value] of Object.entries(security)) response.headers.set(name, value)
     return response
   },

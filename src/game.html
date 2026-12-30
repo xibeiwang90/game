@@ -3,7 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
-<meta name="theme-color" content="#36b6e6">
+<meta name="theme-color" content="#073c50" media="(pointer: coarse)">
+<meta name="theme-color" content="#36b6e6" media="(pointer: fine)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="鹦鹉快跑">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="icon" href="data:image/png;base64,__ICON__">
 <title>鹦鹉快跑！ · 星星冒险 3D</title>
 <style>/* STYLE */</style>
@@ -14,6 +19,8 @@
   <symbol id="i-mute" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M3 8h4l5.5-4.5q1-.6 1 .9v15.2q0 1.5-1 .9L7 16H3q-1 0-1-1V9q0-1 1-1Z"/><path d="m17 9 5 6m0-6-5 6"/></symbol>
   <symbol id="i-help" viewBox="0 0 24 24"><path stroke-width="3.2" d="M6.9 8a5.1 4.7 0 1 1 8.4 3.5C13.5 13 12 13 12 15"/><circle cx="12" cy="20" r="1.95" fill="currentColor" stroke="none"/></symbol>
   <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
+  <symbol id="i-horizontal" viewBox="0 0 24 24"><rect x="1.5" y="5" width="21" height="14" rx="3"/><path d="M18.5 11v2"/></symbol>
+  <symbol id="i-install" viewBox="0 0 24 24"><path d="M8 8H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2h-3M12 2v14m-4-4 4 4 4-4"/></symbol>
   <symbol id="i-exit" viewBox="0 0 24 24"><path d="M4 9h5V4m6 0v5h5m0 6h-5v5m-6 0v-5H4"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M5 4.6Q5 1 8.6 3l12 7q3 2 0 4l-12 7Q5 23 5 19.4Z"/></symbol>
   <symbol id="i-pause" viewBox="0 0 24 24"><path stroke-width="5" d="M8 5v14m8-14v14"/></symbol>
@@ -30,7 +37,10 @@
   <div id="loading"><span class="bean"></span><b>准备出发…</b></div>
   <div id="home">
     <img draggable="false" id="title" alt="鹦鹉快跑！" src="data:image/png;base64,__TITLE__">
-    <button class="cta" id="start"><svg><use href="#i-play"/></svg><span>开始冒险</span></button>
+    <div id="launchRow">
+      <button class="cta" id="landscapeStart" hidden><svg aria-hidden="true"><use href="#i-horizontal"/></svg><span>横屏畅玩<small id="landscapeLabel"></small></span></button>
+      <button class="cta" id="start"><svg><use href="#i-play"/></svg><span>开始冒险</span></button>
+    </div>
     <div id="modes" role="group" aria-label="玩法">
       <button id="open">飞行大地图</button><button id="long">长途冒险</button><button id="dodge">躲避挑战</button><button id="story">快速闯关</button><button id="classic">自由跑酷</button>
     </div>
@@ -68,6 +78,7 @@
     <button class="round" id="pause" title="暂停 (Esc)" aria-label="暂停"><svg><use href="#i-pause"/></svg></button>
   </div>
   <button id="shopLink" title="鸟宝衣橱 (B)" aria-label="鸟宝衣橱，兑换装扮与查看积分记录"><span class="storeSign"></span><span class="shopTitle">鸟宝衣橱</span><span class="menuCoins"><i class="coinArt"></i><b>0</b></span></button>
+  <button id="installOpen" aria-label="添加到手机桌面" hidden><svg aria-hidden="true"><use href="#i-install"/></svg>加到桌面</button>
   <div id="hud">
     <button id="pocket" title="鸟宝衣橱 (B)">
       <span class="menuCoins"><i class="coinArt"></i><b>0</b></span>
@@ -267,7 +278,7 @@
       <p class="stat" id="summary"></p>
       <button class="roundPoints" id="pausePoints" hidden><i class="coinArt"></i><strong></strong><span>逛衣橱 ›</span></button>
       <small id="quickHelp"></small>
-      <button id="crossWorld" hidden>进入飞行大地图</button><button id="toggleLook"></button><button id="toggleRide"></button><button id="pauseAtlas">查看路线图</button><button class="cta" id="resume"><svg><use href="#i-play"/></svg>继续冒险</button>
+      <button id="crossWorld" hidden>进入飞行大地图</button><button id="toggleLook"></button><button id="screenOpen" hidden>屏幕设置</button><button id="toggleRide"></button><button id="pauseAtlas">查看路线图</button><button class="cta" id="resume"><svg><use href="#i-play"/></svg>继续冒险</button>
       <div class="links"><button id="pauseHome"><svg><use href="#i-home"/></svg>选择场景</button><button id="restart"><svg><use href="#i-retry"/></svg>重新开始</button></div>
     </article>
     <article id="lost" hidden role="dialog" aria-labelledby="lifeTitle">
@@ -293,6 +304,23 @@
   </section>
   <div id="lifeFlash"></div>
   <div id="fade"></div>
+  <div id="rotateTip" role="status" hidden></div>
 </main>
+<dialog id="screenPanel" aria-labelledby="screenTitle">
+  <button id="screenClose" class="round" aria-label="关闭"><svg aria-hidden="true"><use href="#i-x"/></svg></button>
+  <h2 id="screenTitle">屏幕设置</h2>
+  <section id="screenOptions">
+    <div><button id="wideMode"><svg aria-hidden="true"><use href="#i-horizontal"/></svg>横屏全屏</button>
+    <button id="tallMode"><svg aria-hidden="true"><use href="#i-horizontal"/></svg>竖屏玩</button></div>
+    <button id="leaveWide" hidden>退出全屏</button>
+    <p>如未自动旋转，请关闭手机的方向锁定，再转动手机。</p>
+  </section>
+  <section id="installOptions">
+    <h3>添加到桌面</h3>
+    <p id="installSteps"></p>
+    <button id="installNow" hidden><svg aria-hidden="true"><use href="#i-install"/></svg>安装游戏</button>
+    <p id="installStatus" role="status"></p>
+  </section>
+</dialog>
 <script>/* SCRIPT */</script>
 </body></html>

@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "鹦鹉快跑 · 星星冒险 3D",
+  "short_name": "鹦鹉快跑",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#073c50",
+  "background_color": "#073c50",
+  "categories": ["games"],
+  "icons": [
+    { "src": "./icons/icon-192.png", "type": "image/png", "sizes": "192x192", "purpose": "any" },
+    { "src": "./icons/icon-512.png", "type": "image/png", "sizes": "512x512", "purpose": "any" },
+    { "src": "./icons/maskable-512.png", "type": "image/png", "sizes": "512x512", "purpose": "maskable" }
+  ]
+}

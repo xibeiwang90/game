@@ -3,6 +3,7 @@ import { build } from 'esbuild'
 import { copyFile, mkdir } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { gameAssets } from './game-assets.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const output = resolve(root, '.tools', 'forest-portable')
@@ -10,7 +11,7 @@ const bundle = [
   '启动冒险.cmd',
   '局域网试玩.cmd',
   '开始游戏.txt',
-  'index.html',
+  ...gameAssets.keys(),
   'server/launch.mjs',
   'server/lan.mjs',
   'runtime/node.exe',

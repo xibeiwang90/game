@@ -9,6 +9,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { ApiError, createAccounts, serviceId } from './server/accounts.mjs'
 import { nodeParty } from './server/party-node.mjs'
 import { lanPolicy, lanNetworks } from './server/lan-policy.mjs'
+import { gameAsset } from './server/game-assets.mjs'
 
 export { serviceId }
 export { lanNetworks }
@@ -138,13 +139,14 @@ async function start(port, lan) {
       }
       return
     }
-    if (!['GET', 'HEAD'].includes(req.method) || !['/', '/index.html'].includes(path)) {
+    const asset = gameAsset(path, req.method)
+    if (!asset) {
       res.writeHead(404)
       res.end()
       return
     }
-    res.setHeader('Content-Type', 'text/html;charset=utf-8')
-    const stream = createReadStream(new URL('./index.html', import.meta.url))
+    res.setHeader('Content-Type', asset.type)
+    const stream = createReadStream(new URL(asset.name, import.meta.url))
     stream.once('error', () => {
       if (res.headersSent) res.destroy()
       else res.writeHead(404).end()

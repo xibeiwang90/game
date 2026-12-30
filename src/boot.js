@@ -1,3 +1,4 @@
+import './display.js'
 import { account, loadAccount } from './profile.js'
 import { takeInvite } from './invite-code.js'
 

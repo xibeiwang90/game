@@ -4,6 +4,15 @@
 
 [观看四地冒险实机视频](art/combined.mp4) · [主菜单](art/journey-menu.jpg) · [玩家档案](art/passport.jpg) · [鹦鹉与坐骑](art/flight-flock.jpg) · [源码与测试](#修改和验证)
 
+## 手机横屏和桌面图标
+
+- 手机竖着打开时，点黄色的「横屏畅玩」开始。已经横过来时，点关卡名称开始。浏览器支持时会进入全屏并锁定横向。若画面没有转动，关闭手机方向锁定再横过来。浏览器保留工具栏时，游戏按剩余空间排布按钮。
+- 习惯单手握持时可以点「竖屏玩」。单人游戏中点「暂停 → 屏幕设置」可切换方向或退出全屏，点「继续冒险」回到原来的位置。
+- **安卓**　在手机浏览器打开 HTTPS 游戏页，点「加到桌面 → 安装游戏」。若没有安装提示，请在 Chrome 菜单选择「添加到主屏幕」或「安装应用」。
+- **iPhone**　用 Safari 打开游戏，选择「分享 → 添加到主屏幕」。如果有「作为网页 App 打开」，打开它后再点「添加」。
+
+从桌面图标启动后，游戏可在独立窗口中打开。仍需网络连接。安装时请使用常玩的游戏网址，后续可登录原账号读档。游客记录保存在当前浏览器或网页 App 的本地存储中。直接打开 HTML 文件仍可离线单人游玩，局域网试玩地址可能只支持保存书签。
+
 ## 森林好友联机测试版
 
 [双人飞行实机演示](art/forest-friends.mp4) · [空中抢豆](art/forest-friends.jpg) · [冠军头饰](art/forest-laurel.jpg)
@@ -331,6 +340,9 @@ npm test
 node --test tests/accounts.mjs tests/profiles.mjs
 npm run test:browser
 npm run test:mobile
+npm run test:display
+npm run test:landscape-layout
+npm run test:install
 npm run test:health
 npm run test:finish
 npm run test:worlds
@@ -353,6 +365,9 @@ npm run test:share
 
 | 测试 | 覆盖范围 |
 | --- | --- |
+| `test:display` | 模拟手机全屏、方向锁定、被拒绝时的手动旋转、独立窗口与安装提示，另验证桌面原生全屏和退出 |
+| `test:landscape-layout` | 在不同的横屏尺寸和安全区中检查首页、地面操作、飞行、路线图和暂停按钮 |
+| `test:install` | 本地 Chrome 使用临时独立配置检查安装条件、清单、图标和安装入口，不实际安装 |
 | `npm test` | 八方向移动、调速、斜桥、障碍、复活、双向换籽、各路标的恢复落点和道具状态 |
 | `tests/accounts.mjs`、`tests/profiles.mjs` | 使用临时数据库验证注册登录、切换账号、并发写入和服务重启。通过浏览器验证复制游客档案、难度保留、退出和重新登录后续玩 |
 | `test:browser`、`test:finish`、`test:worlds` | 离线页面的键鼠、模拟触屏、四场景切换、各自计分和完整通关 |

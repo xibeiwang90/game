@@ -1,4 +1,5 @@
 import { setupParty } from './party.js'
+import { setupDisplay } from './display.js'
 import { LAUNCH_COST, SEED_BOOST, LOW } from './endurance.js'
 import { setupShop } from './shop.js'
 import { beginRound, currentRound, finishRound } from './purse.js'
@@ -112,6 +113,7 @@ function updateSceneLabels() {
   }
   $('healthHelp').hidden = !!(world.map.dodge || world.map.race)
   $('staminaHelp').hidden = !!world.map.short
+  if (mobile) $('landscapeLabel').textContent = $('start').querySelector('span').textContent
   $('guide').lastElementChild.innerHTML = game.trip ? '<kbd>C</kbd> 对准目标' : '滚轮调速'
   for (const w of worlds) {
     const btn = $('pick-' + w.id)
@@ -906,22 +908,7 @@ bind('pause', pause)
 bind('resume', () => setMode('play'))
 bind('help', () => setMode('help'))
 bind('close', home)
-bind('full', async () => {
-  try {
-    if (document.fullscreenElement) await document.exitFullscreen()
-    else await document.documentElement.requestFullscreen()
-  } catch {
-    $('full').hidden = true
-  }
-})
-document.addEventListener('fullscreenchange', () =>
-  setIcon(
-    'full',
-    document.fullscreenElement ? 'exit' : 'full',
-    document.fullscreenElement ? '退出全屏' : '全屏',
-  ),
-)
-if (!document.fullscreenEnabled) $('full').hidden = true
+setupDisplay({ start, bind, setIcon })
 window.addEventListener('blur', () => (game.multiplayer ? input.release() : pause()))
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {

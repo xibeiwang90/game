@@ -1,0 +1,262 @@
+/* Keep the desktop start button in its original flex layout. */
+#launchRow {
+  display: contents;
+}
+#landscapeStart,
+body:not([data-mode='menu']) #installOpen {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  #installOpen {
+    position: absolute;
+    top: calc(var(--menu-top, 10px) + 73px);
+    left: var(--menu-left, var(--gap));
+    height: 31px;
+    min-width: 90px;
+    padding: 0 0.6em;
+    gap: 0.32em;
+    border-radius: 2em;
+    border: 2px solid #fffce1;
+    color: #fff;
+    background: linear-gradient(#129cb4, #006485);
+    box-shadow: inset 0 2px #53d5e6, 0 3px #034659;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  #installOpen svg {
+    width: 1.24em;
+    height: 1.24em;
+  }
+  #screenOpen {
+    border-radius: 2em;
+    color: #046376;
+    background: #ccf3ea;
+    margin: 0.6em 0.2em 0;
+    padding: 0.4em 0.85em;
+  }
+  #rotateTip {
+    position: fixed;
+    left: 50%;
+    top: 36%;
+    translate: -50% -50%;
+    pointer-events: none;
+    background: #043c51f5;
+    border: 2px solid #ffef93;
+    color: #fff;
+    width: max-content;
+    max-width: 80vw;
+    font-size: clamp(13px, 3vmin, 18px);
+    padding: 0.64em 1.2em;
+    text-align: center;
+    border-radius: 22px;
+    box-shadow: 0 3px 10px #00233655;
+  }
+  #screenPanel {
+    width: min(90vw, 410px);
+    max-height: calc(100% - 32px);
+    max-height: calc(100dvh - max(16px, env(safe-area-inset-top)) - max(16px, env(safe-area-inset-bottom)));
+    padding: 20px 18px;
+    overflow: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    color: var(--ink);
+    background: linear-gradient(160deg, #fffff8, #fff4cb);
+    border: 4px solid #07556b;
+    border-radius: 27px;
+    box-shadow: inset 0 0 0 3px #fff, 0 6px #043a50, 0 18px 40px #00263455;
+    text-align: center;
+  }
+  #screenPanel::backdrop {
+    background: #002d43aa;
+    backdrop-filter: blur(4px);
+  }
+  #screenPanel #screenClose {
+    position: absolute;
+    width: 36px;
+    height: 36px;
+    font-size: 18px;
+    top: 11px;
+    right: 11px;
+  }
+  #screenPanel h2,
+  #screenPanel h3 {
+    font-size: 22px;
+    color: #084e60;
+    margin: 0 28px 16px;
+  }
+  #screenPanel h3 {
+    font-size: 17px;
+    margin: 14px 0 0;
+    padding-top: 12px;
+    border-top: 1px solid #baaf825e;
+  }
+  #screenPanel p {
+    color: #305968;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.65;
+    margin: 10px 0 0;
+    text-align: left;
+  }
+  #screenPanel p:empty {
+    display: none;
+  }
+  #screenOptions div {
+    display: flex;
+    gap: 10px;
+  }
+  #screenPanel section button {
+    min-height: 44px;
+    flex: 1;
+    padding: 0 0.6em;
+    border-radius: 999px;
+    font-size: 15px;
+    color: #054c62;
+    background: #c6f5ed;
+    gap: 6px;
+  }
+  #screenPanel :is(#wideMode, #installNow) {
+    color: #673806;
+    border: 2px solid #e59f24;
+    background: linear-gradient(#fff470, #ffba27);
+    box-shadow: inset 0 2px #fffad9, 0 2px #cf831e;
+  }
+  #screenPanel section svg {
+    width: 1.25em;
+    height: 1.25em;
+  }
+  #tallMode svg {
+    rotate: 90deg;
+  }
+  #screenPanel #leaveWide,
+  #screenPanel #installNow {
+    margin-top: 12px;
+    width: 100%;
+  }
+}
+
+@media (pointer: coarse) and (orientation: portrait) {
+  #home #modes {
+    top: max(2.17%, env(safe-area-inset-top));
+  }
+  #home #title {
+    top: max(7.8%, env(safe-area-inset-top) + 38px);
+    max-height: calc(25vh - max(7.8vh, env(safe-area-inset-top) + 38px) - 11px);
+    object-fit: contain;
+  }
+  [data-mode='menu'] #shopLink {
+    top: max(calc(3vh + 3em), env(safe-area-inset-top) + 42px);
+  }
+  #launchRow {
+    position: absolute;
+    bottom: 26.8%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(12px, 3.4vw, 23px);
+    width: min(85vw, 490px);
+    height: clamp(44px, 6.85vh, 78px);
+    pointer-events: auto;
+  }
+  #home #launchRow .cta {
+    position: relative;
+    bottom: auto;
+    height: 100%;
+    min-height: 0;
+    min-width: 0;
+    width: auto;
+    gap: 0.38em;
+    letter-spacing: 0.01em;
+    border-width: 2px;
+    display: flex;
+  }
+  #home #landscapeStart {
+    flex: 1.7;
+    font-size: clamp(18px, min(5.3vw, 2.8vh), 28px);
+    line-height: 1.04;
+  }
+  #landscapeStart svg {
+    width: 1.38em;
+    height: 1.38em;
+  }
+  #landscapeLabel {
+    display: block;
+    font-size: 0.59em;
+    margin-top: 0.24em;
+    font-weight: 800;
+    -webkit-text-stroke: 0;
+  }
+  #home #launchRow #start {
+    flex: 1;
+    color: #07576a;
+    background: linear-gradient(#fff, #c7f7ef);
+    text-shadow: none;
+    box-shadow: inset 0 -3px #83d9d4, 0 0 0 3px #075066, 0 7px #063d50;
+    font-size: clamp(15px, 4.15vw, 22px);
+  }
+  #start span {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  #start::before {
+    content: '竖屏玩';
+    order: 1;
+  }
+  #installOpen {
+    top: max(calc(3vh + 10.8em), env(safe-area-inset-top) + 42px + 7.8em);
+    left: 3vw;
+    min-width: 0;
+    font-size: clamp(11px, 2.88vw, 16px);
+    height: 3em;
+    gap: 0.22em;
+    padding-inline: 0.48em;
+  }
+  #installOpen svg {
+    width: 1.04em;
+    height: 1.04em;
+  }
+}
+
+@media (pointer: coarse) and (max-aspect-ratio: 72/100) {
+  #picker button {
+    height: min(9.65vh, (25.45vh - env(safe-area-inset-bottom) - 18px) / 2);
+  }
+}
+
+@media (pointer: coarse) and (orientation: portrait) and (max-height: 660px) {
+  #installOpen {
+    top: 33%;
+    font-size: 11px;
+  }
+  #home #title {
+    top: max(8.6%, env(safe-area-inset-top) + 33px);
+    max-width: 18vh;
+  }
+  #itinerary {
+    top: 26.8%;
+    font-size: 10px;
+  }
+}
+
+@media (pointer: coarse) and (orientation: portrait) and (max-width: 410px) {
+  #itinerary {
+    font-size: clamp(10px, 2.85vw, 11.5px);
+  }
+}
+
+@media (pointer: coarse) and (orientation: portrait) and (max-width: 350px) {
+  #home #modes button {
+    padding-inline: 0.11em;
+  }
+  #itinerary {
+    left: 43%;
+  }
+}
+
+@media (pointer: coarse) and (orientation: landscape) and (max-width: 620px) {
+  #installOpen {
+    font-size: 11px;
+    min-width: 80px;
+  }
+}

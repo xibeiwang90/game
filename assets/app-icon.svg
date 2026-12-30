@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="sky" cx=".51" cy=".62" r=".62">
+      <stop stop-color="#adffe3"/><stop offset=".52" stop-color="#1fe4d7"/><stop offset="1" stop-color="#0083bf"/>
+    </radialGradient>
+    <radialGradient id="yellow" cx=".42" cy=".25" r=".78">
+      <stop stop-color="#ffff98"/><stop offset=".5" stop-color="#ffdf29"/><stop offset=".87" stop-color="#ffad0e"/><stop offset="1" stop-color="#e7670a"/>
+    </radialGradient>
+    <linearGradient id="crest" x2=".18" y2="1">
+      <stop stop-color="#fff992"/><stop offset=".55" stop-color="#ffda1c"/><stop offset=".9" stop-color="#fa9411"/>
+    </linearGradient>
+    <radialGradient id="beak" cx=".35" cy=".14" r=".88">
+      <stop stop-color="#fffef0"/><stop offset=".48" stop-color="#ffe0a4"/><stop offset=".87" stop-color="#e89450"/><stop offset="1" stop-color="#cd6945"/>
+    </radialGradient>
+    <radialGradient id="eye" cx=".56" cy=".34" r=".67">
+      <stop stop-color="#150c26"/><stop offset=".71" stop-color="#301636"/><stop offset="1" stop-color="#b95a30"/>
+    </radialGradient>
+    <radialGradient id="blush" cx=".4" cy=".22" r=".8">
+      <stop stop-color="#ff9840"/><stop offset=".55" stop-color="#ff5e18"/><stop offset="1" stop-color="#ed3819"/>
+    </radialGradient>
+    <linearGradient id="chest" x2=".3" y2="1">
+      <stop stop-color="#fffdf1"/><stop offset=".82" stop-color="#d5e4fa"/><stop offset="1" stop-color="#90a2cd"/>
+    </linearGradient>
+    <path id="spark" d="M0-50C7-13 10-8 46 0C11 7 7 13 0 50C-6 15-12 8-46 0C-10-8-6-13 0-50Z"/>
+    <path id="bird" d="M105 610Q90 495 121 416Q78 382 70 330C54 243 112 175 178 154Q122 126 46 133Q101 89 178 110Q130 69 72 67Q154 37 214 84Q191 45 142 25C222 19 286 67 298 140Q379 150 405 239C488 256 491 322 444 355L436 326Q426 393 377 404Q409 473 413 610Z"/>
+  </defs>
+  <rect x="-100" y="-100" width="712" height="712" fill="url(#sky)"/>
+  <g fill="#d2ffff" opacity=".35" transform="rotate(-14 256 256)">
+    <rect x="-70" y="206" width="200" height="21" rx="11"/>
+    <rect x="-60" y="256" width="210" height="11" rx="6"/>
+    <rect x="-46" y="396" width="235" height="31" rx="16"/>
+    <rect x="350" y="470" width="269" height="22" rx="11"/>
+    <rect x="357" y="218" width="270" height="14" rx="7"/>
+  </g>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <use href="#bird" transform="translate(0 8)" fill="#06638f" stroke="#06638f" stroke-width="23"/>
+    <use href="#bird" fill="url(#crest)" stroke="#073c50" stroke-width="14"/>
+    <path d="M46 133Q126 110 195 157M72 67Q162 53 230 147M142 25Q230 40 265 144" fill="none" stroke="#d87a0d" stroke-width="7"/>
+    <path d="M136 68Q173 77 195 101M201 45Q226 55 242 76" fill="none" stroke="#fffac4" stroke-width="8"/>
+    <path d="M105 610Q90 495 121 416Q209 429 366 380Q411 440 413 610Z" fill="url(#chest)" stroke="#073c50" stroke-width="13"/>
+    <path d="M119 438Q182 490 290 441Q248 478 261 501Q282 468 338 465Q370 461 388 441L371 388L118 410Z" fill="#95a5cf"/>
+    <path d="M70 330C52 212 167 119 298 140C395 156 437 246 399 353Q364 427 225 442L239 426Q171 453 106 414L128 410Q80 383 70 330Z" fill="url(#yellow)"/>
+    <path d="M181 155Q247 127 311 143M81 262Q63 389 164 411L107 413Q160 447 232 423L213 443Q302 441 370 398" fill="none" stroke="#073c50" stroke-width="11"/>
+    <path d="M120 222Q159 166 246 157M268 157L282 158" stroke="#ffffbf" stroke-width="13" fill="none"/>
+    <path d="M272 414Q381 402 392 309Q334 325 267 335Q224 340 208 383L240 371L227 394L269 380Z" fill="#fff6a4"/>
+    <ellipse cx="174" cy="325" rx="59" ry="56" fill="url(#blush)" transform="rotate(-21 174 325)"/>
+    <path d="M131 317Q140 293 169 287" fill="none" stroke="#ffb25c" stroke-width="10"/>
+    <path d="M221 207Q252 172 312 186" fill="none" stroke="#c56c08" stroke-width="12"/>
+    <ellipse cx="288" cy="263" rx="68" ry="71" fill="#ffac19"/>
+    <ellipse cx="289" cy="257" rx="66" ry="68" fill="#fffdfa"/>
+    <ellipse cx="304" cy="260" rx="50" ry="59" fill="url(#eye)" stroke="#402237" stroke-width="7"/>
+    <path d="M230 221Q266 164 326 200" fill="none" stroke="#623328" stroke-width="10"/>
+    <circle cx="316" cy="231" r="18" fill="#fff"/>
+    <circle cx="290" cy="256" r="8" fill="#fff"/>
+    <path d="M338 305Q357 414 416 375Q438 359 436 313L373 287Z" fill="#40182f" stroke="#073c50" stroke-width="11"/>
+    <path d="M360 350Q399 319 416 367Q386 389 360 350Z" fill="#ff6774"/>
+    <path d="M361 362Q389 388 420 361Q425 394 392 399Q363 399 361 362Z" fill="url(#beak)" stroke="#502040" stroke-width="7"/>
+    <path d="M349 309C337 268 362 229 395 237C477 247 495 313 444 355Q436 304 349 309Z" fill="url(#beak)" stroke="#073c50" stroke-width="11"/>
+    <path d="M375 257Q401 240 437 271" fill="none" stroke="#fffef6" stroke-width="11"/>
+    <ellipse cx="389" cy="272" rx="7" ry="10" fill="#98563e" transform="rotate(30 389 272)"/>
+    <use href="#spark" transform="translate(394 100)" fill="url(#yellow)" stroke="#086075" stroke-width="10"/>
+    <use href="#spark" transform="translate(394 100) scale(.57)" fill="#fffddd"/>
+    <use href="#spark" transform="translate(450 164) scale(.4)" fill="#edffff"/>
+    <use href="#spark" transform="translate(61 385) scale(.55)" fill="#fff"/>
+  </g>
+</svg>

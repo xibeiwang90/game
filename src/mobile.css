@@ -222,27 +222,356 @@
   }
 }
 
-/* On a short landscape screen keep the lower centre free for balance. */
+/* Use the visible height, including when the browser keeps both toolbars.
+   The same safety margins apply whether the camera cutout is left or right. */
 @media (pointer: coarse) and (orientation: landscape) {
+  :root {
+    --menu-left: max(var(--gap), env(safe-area-inset-left));
+    --menu-top: max(8px, env(safe-area-inset-top));
+    --edge-right: max(var(--gap), env(safe-area-inset-right));
+    --land-height: 100vh;
+  }
+  @supports (height: 100dvh) {
+    :root {
+      --land-height: 100dvh;
+    }
+  }
   #hud {
-    --stick-size: clamp(92px, 27vh, 148px);
-    --action-row: max(calc(env(safe-area-inset-bottom) + 64px), 21vh);
+    --stick-size: clamp(84px, var(--land-height) * 0.27, 148px);
+    --action-row: max(calc(env(safe-area-inset-bottom) + 60px), var(--land-height) * 0.21);
+    --radar-top: calc(var(--bag-top) + var(--round) + var(--gap));
+  }
+  #hud #radar {
+    top: var(--radar-top);
+    right: var(--edge-right);
+  }
+  #hud #pocket {
+    top: var(--bag-top);
+    right: calc(var(--edge-right) + 3.65 * var(--round));
   }
   body[data-long="true"] #hud #navigate {
-    top: calc(var(--gap) + var(--round) + 10px);
+    top: calc(var(--bag-top) + var(--round) + 8px);
     bottom: auto;
+    max-width: min(55vw, 100vw - 2 * max(var(--menu-left), var(--edge-right)) - 240px);
+  }
+  #navigate span {
+    white-space: normal;
   }
   body[data-mode] #hud :is(#trouble, #message, #hint, #talk, #use) {
-    max-width: min(55vw, 100vw - 2 * (var(--pad-right) + var(--stick-size) * 1.26 + 25px));
-    font-size: clamp(12px, 3.35vh, 16px);
+    max-width: min(55vw, 100vw - 2 * (max(var(--pad-right), var(--pad-left)) + var(--stick-size) * 1.26 + 25px));
+    font-size: clamp(12px, var(--land-height) * 0.0335, 16px);
+    white-space: normal;
   }
   body[data-air] #hud #airHelp {
     bottom: max(var(--pad-bottom), 4vh);
   }
+  #overlay {
+    padding: max(12px, env(safe-area-inset-top)) var(--edge-right)
+      max(16px, env(safe-area-inset-bottom)) var(--menu-left);
+    overscroll-behavior: contain;
+  }
+  #overlay article {
+    max-width: 100%;
+  }
+  #itinerary {
+    top: var(--menu-top);
+    left: var(--menu-left);
+    height: 28px;
+    font-size: 11px;
+  }
+  [data-mode="menu"] #shopLink {
+    left: var(--menu-left);
+    top: calc(var(--menu-top) + 35px);
+    font-size: 11px;
+    height: 30px;
+  }
+  #home {
+    left: max(31vw, var(--menu-left) + 157px);
+  }
+  #home #title {
+    max-width: max(124px, 62vw - 2 * var(--menu-left) - 280px);
+  }
+  #choose {
+    padding-left: max(3.5vw, env(safe-area-inset-left) + 6px);
+  }
+  #choose article {
+    max-height: calc(var(--land-height) - max(12px, env(safe-area-inset-top)) - max(16px, env(safe-area-inset-bottom)));
+  }
 }
-@media (pointer: coarse) and (orientation: landscape) and (max-height: 350px) {
-  /* Leave 44px for the wing button and a 10px gap below the square map. */
+
+/* Keep the four left-hand gauges clear of the thumb pad on short displays.
+   The treasure score sits beside the seed counter, not on a third row. */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 370px) {
+  :root {
+    --gap: 8px;
+    --round: 36px;
+  }
+  body[data-mode] #hud {
+    --bag-height: 30px;
+    --pad-bottom: max(14px, env(safe-area-inset-bottom) + 7px);
+    --gauge-row: calc(var(--pad-bottom) + var(--stick-size) + 8px);
+    --takeoff-bottom: calc(var(--pad-bottom) + var(--jump-size) * 1.17 + 11px);
+    --radar-top: calc(var(--bag-top) + var(--round) + 7px);
+    --life-unit: 14px;
+  }
+  body:not([data-party]) #hud #counter {
+    display: flex;
+    height: var(--bag-height);
+    font-size: 14px;
+    border-width: 2px;
+    white-space: nowrap;
+    min-width: 0;
+  }
+  #counter #treasureButton {
+    position: absolute;
+    left: calc(100% + 8px);
+    padding: 0 0.55em;
+    height: var(--bag-height);
+    font-size: 11px;
+    background: #633e96ef;
+    border: 2px solid #fff4fd;
+    border-radius: 2em;
+  }
+  #hud #health {
+    top: calc(var(--bag-top) + var(--bag-height) + 5px);
+  }
+  #hud #atlasOpen {
+    left: var(--bag-left);
+    top: calc(var(--bag-top) + var(--bag-height) + 6px);
+    padding: 0.27em 0.65em 0.49em;
+    min-height: 28px;
+    font-size: 11px;
+  }
+  #hud:has(#health:not([hidden])) #atlasOpen {
+    top: calc(var(--bag-top) + var(--bag-height) + 32px);
+  }
+  body[data-mode] #hud #speedometer {
+    padding-block: 0.09em 0.82em;
+    line-height: 1;
+  }
+  #hud #speedometer .track {
+    bottom: 0.32em;
+  }
+  #hud #stamina {
+    left: calc(100% + 10px);
+    bottom: 0;
+    padding-block: 0.22em 0.32em;
+  }
+  #hud #balance {
+    padding-block: 0.25em 0.46em;
+    gap: 0.28em;
+    min-width: 11em;
+  }
   #hud:has(#takeoff:not([hidden])) #radar {
-    max-width: calc(100vh - 2 * var(--gap) - var(--round) - var(--takeoff-bottom) - 54px);
+    max-width: calc(var(--land-height) - var(--radar-top) - var(--takeoff-bottom) - 52px);
+  }
+  #hud #location {
+    display: none;
+  }
+}
+
+/* Anchor the menu above the scene cards. The logo takes the leftover
+   height so the route, shop and launch controls never cover one another. */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 540px) {
+  :root {
+    --cards-bottom: max(var(--land-height) * 0.04, env(safe-area-inset-bottom) + 6px);
+    --cards-height: clamp(40px, var(--land-height) * 0.15, 82px);
+    --above-cards: calc(var(--cards-bottom) + var(--cards-height) + 17px);
+  }
+  #picker {
+    bottom: var(--cards-bottom);
+    width: min(100vw - var(--menu-left) - var(--edge-right) - 8px, var(--land-height) * 1.44);
+  }
+  #picker button {
+    height: var(--cards-height);
+  }
+  #home {
+    top: calc(var(--menu-top) + var(--round) + 6px);
+    bottom: var(--above-cards);
+    transform: translateX(-50%);
+    animation: none;
+  }
+  #home #title {
+    flex: 1;
+    min-height: 0;
+    width: min(27vw, var(--land-height) * 0.47);
+    object-fit: contain;
+    margin-bottom: 1.8dvh;
+  }
+  #outfit {
+    top: auto;
+    bottom: var(--above-cards);
+    left: 73%;
+  }
+  /* The route can be much taller than it is wide. Give it a full column
+     instead of squeezing the chart between the title and the buttons. */
+  body[data-mode="atlas"] #atlas article {
+    width: min(100vw - var(--menu-left) - var(--edge-right) - 36px, 720px);
+    height: calc(var(--land-height) - 20px - max(16px, env(safe-area-inset-bottom) + 7px));
+    padding: 0.7em 1em;
+    gap: 4px 1em;
+  }
+  #atlas article:has(#chart:not([hidden])) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(15em, 48%);
+    grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+  }
+  #atlas article #chart {
+    display: contents;
+  }
+  #atlas #atlasMap {
+    grid-area: 1 / 1 / -1 / 2;
+    width: 100%;
+    min-height: 0;
+  }
+  #atlasTabs {
+    justify-self: center;
+  }
+  #atlas #atlasTitle {
+    margin-inline: 12px;
+  }
+  #atlas #stops {
+    grid-row: 3;
+    min-height: 0;
+  }
+  #atlas .links {
+    gap: 4px;
+  }
+  #rest {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-rows: auto auto auto auto;
+    align-items: center;
+    gap: 4px 8px;
+    width: min(100vw - var(--menu-left) - var(--edge-right) - 16px, 640px);
+    padding: 8px 12px;
+    font-size: clamp(12px, 3.25dvh, 15px);
+    border-radius: 26px;
+  }
+  #rest h2,
+  #rest #summary,
+  #rest #quickHelp,
+  #rest #pausePoints {
+    grid-column: 1;
+    margin: 0;
+  }
+  #rest h2 {
+    grid-row: 1;
+    font-size: 1.5em;
+  }
+  #rest #summary {
+    grid-row: 2;
+  }
+  #rest #pausePoints {
+    grid-row: 4;
+    justify-self: center;
+  }
+  #rest #quickHelp {
+    grid-row: 3;
+    max-height: min(10em, var(--land-height) * 0.29);
+    overflow-y: auto;
+    touch-action: pan-y;
+    padding: 0.55em 0.72em;
+    font-size: 0.93em;
+    line-height: 1.45;
+  }
+  #rest :is(#crossWorld, #toggleLook, #toggleRide, #pauseAtlas, #screenOpen) {
+    margin: 0;
+    padding: 0.4em 0.68em;
+    min-height: 32px;
+  }
+  #rest #resume,
+  #rest .links {
+    grid-column: 2 / -1;
+    margin: 0;
+  }
+  #rest #resume {
+    grid-row: 3;
+    height: 44px;
+    min-height: 0;
+    font-size: 1.4em;
+  }
+  #rest .links {
+    grid-row: 4;
+    min-height: 32px;
+  }
+}
+@media (pointer: coarse) and (orientation: landscape) and (max-width: 780px) {
+  #passportMenu #profileOpen {
+    padding-inline: 0.6em;
+  }
+  #profileOpen img,
+  #passportMenu #profileOpen #miniLevel {
+    display: none;
+  }
+  #profileOpen span {
+    max-width: 5em;
+  }
+  #passportMenu #accountOpen {
+    padding-inline: 0.5em;
+    font-size: 12px;
+  }
+  #shopLink .menuCoins {
+    display: none;
+  }
+  #hud #objective {
+    left: 42%;
+    max-width: 22vw;
+    font-size: 11px;
+    padding-inline: 0.6em;
+  }
+  #hud #plumes {
+    display: none;
+  }
+  #hud #quest {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+@media (pointer: coarse) and (orientation: landscape) and (max-width: 680px) {
+  #itinerary {
+    font-size: 10px;
+    padding-inline: 0.3em 0.6em;
+    gap: 0.4em;
+  }
+  #outfit {
+    left: auto;
+    right: calc(var(--edge-right) + 3px);
+    transform: none;
+    font-size: 10.5px;
+  }
+  #outfit button {
+    padding-inline: 0.2em 0.52em;
+  }
+  #home #modes button {
+    padding-inline: 0.36em;
+  }
+  #home #title {
+    max-width: 124px;
+  }
+  #home #start {
+    min-width: 7.4em;
+    font-size: 17px;
+  }
+  #hud #pocket {
+    padding-inline: 0.32em;
+  }
+  #hud #trouble {
+    min-width: 0;
+  }
+}
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 316px) {
+  #choose article {
+    width: min(74vw, 440px);
+    padding: 0.46em 0.69em;
+    row-gap: 0.39em;
+  }
+  #choose .choices button {
+    flex-direction: row;
+    min-height: 29px;
+  }
+  #choose .choices img {
+    width: 1.84em;
+    height: 1.84em;
   }
 }

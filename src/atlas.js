@@ -128,6 +128,7 @@ function chart(w, r) {
   stroke(route, '#194e56', 6)
   stroke(route, '#b0d8bf', 3)
   stroke(route.slice(0, r.trip.next), '#ffc529', 4)
+  const compact = height < 235 && matchMedia('(pointer:coarse)').matches
   if (w.map.dodge)
     for (const [number, wave] of w.map.dodge.waves.entries()) {
       const i = info.metres.findIndex((d) => d >= wave.metres),
@@ -136,8 +137,8 @@ function chart(w, r) {
         p = (wave.metres - info.metres[i - 1]) / (info.metres[i] - info.metres[i - 1])
       const [x, y] = xy({ x: a.x + p * (b.x - a.x), z: a.z + p * (b.z - a.z) })
       const current = number === r.ride.count
-      disk(x, y, current ? 5.5 : 3.8, number < r.ride.count ? '#ffdf3b' : '#ff6e60')
-      if (!current && (number + 1) % 5 !== 0) continue
+      disk(x, y, current ? 5.5 : compact ? 2.7 : 3.8, number < r.ride.count ? '#ffdf3b' : '#ff6e60')
+      if (!current && (number + 1) % (compact ? 10 : 5) !== 0) continue
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
       ctx.font = 'bold 11px Arial'
@@ -147,7 +148,14 @@ function chart(w, r) {
   if (!w.map.dodge)
     for (const [j, p] of info.chapters.entries()) {
       const [x, z] = xy(route[p.i])
-      const size = width < 220 && info.chapters.length > 12 ? 6.25 : 7.2
+      if (compact && info.chapters.length > 8) {
+        const here = p.i < r.trip.next && (info.chapters[j + 1]?.i ?? Infinity) >= r.trip.next
+        if (!here && j !== info.chapters.length - 1 && (j + 1) % 3 !== 0) {
+          disk(x, z, 2.6, p.i < r.trip.next ? '#ffe558' : '#fffbec')
+          continue
+        }
+      }
+      const size = compact || (width < 220 && info.chapters.length > 12) ? 6.25 : 7.2
       const finish = w.map.short && p.i === route.length - 1
       disk(x, z, size + 1.4, '#063846')
       disk(x, z, size, finish ? '#ffb736' : p.i < r.trip.next ? '#ffe558' : '#fffbec')

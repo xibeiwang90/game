@@ -20,7 +20,9 @@ Windows 便携版的 `局域网试玩.cmd` 使用独立数据库和本次启动�
 
 ## 更新 Cloudflare 上的网页版
 
-`wrangler.jsonc` 将 Worker `runrunbird` 绑定到 `runrunbird.wanglp.org`。`server/stage-assets.mjs` 只把根目录的 `index.html` 复制到发布目录。`server/worker.mjs` 和本机服务共用账号逻辑，网站数据保存在 `ParrotAccounts` 的 SQLite Durable Object 中。对象以完整的 HTTPS 站点地址命名。更改站点地址、Worker 名称或数据库绑定前，请先规划存档迁移。
+`wrangler.jsonc` 将 Worker `runrunbird` 绑定到 `runrunbird.wanglp.org`。`server/stage-assets.mjs` 按 `server/game-assets.mjs` 的清单复制 6 个公开文件，包括 `index.html`、`manifest.webmanifest` 和 `icons/` 下的 4 张 PNG。清单以游戏首页启动，支持横竖屏切换。重新绘制图标后可用 `node server/render-app-icons.mjs` 从 `assets/app-icon.svg` 生成各尺寸文件。
+
+`server/worker.mjs` 和本机服务共用账号逻辑，网站数据保存在 `ParrotAccounts` 的 SQLite Durable Object 中。对象以完整的 HTTPS 站点地址命名。更改站点地址、Worker 名称或数据库绑定前，请先规划存档迁移。
 
 当前使用 Wrangler 直接发布。更新 GitHub 仓库不会触发部署。修改游戏源码后先运行 `npm run build` 更新 `index.html`，只更新账号服务时可跳过构建。在项目根目录运行以下命令，核对登录账号和目标域名后再执行最后一行。
 
@@ -38,7 +40,7 @@ npx wrangler@4.172.1 dev --local --ip 127.0.0.1 --port 8787 --infer-origin-from-
 
 ## 在自己的 Node.js 服务器上部署
 
-准备一个专用域名、有效的 HTTPS 证书和一台能运行 Node.js 22.14 或更高版本的主机。保留成品 `index.html`、`serve.mjs`、`server/`、`src/`、`package.json` 和 `package-lock.json` 的原目录结构，运行 `npm ci --omit=dev` 后在该目录启动服务。下面用示例域名，请替换为自己的域名和数据目录。
+准备一个专用域名、有效的 HTTPS 证书和一台能运行 Node.js 22.14 或更高版本的主机。保留成品 `index.html`、`manifest.webmanifest`、`icons/`、`serve.mjs`、`server/`、`src/`、`package.json` 和 `package-lock.json` 的原目录结构，运行 `npm ci --omit=dev` 后在该目录启动服务。下面用示例域名，请替换为自己的域名和数据目录。
 
 以 Linux 终端为例，仅给这个服务进程设置环境变量。
 
