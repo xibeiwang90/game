@@ -5,7 +5,9 @@ import { strict as assert } from 'node:assert'
 import { mkdir } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'
+import { trials } from './dodge-plan.mjs'
 
+const waveCount = trials.find((w) => w.id === 'forest').map.dodge.waves.length
 const game = new URL('../index.html?scene=forest&mode=dodge&bird=macaw&food=seed', import.meta.url)
 const out = new URL('../.tools/dodge-touch/', import.meta.url)
 const viewport = { width: 393, height: 852 }
@@ -150,7 +152,7 @@ async function start(button = 'start') {
   await visibleHUD()
   assert.equal(await speed(), 0)
   assert.equal(await score(), 0)
-  assert.match(await text('atlasOpen'), /6/)
+  assert.ok((await text('atlasOpen')).includes('0/' + waveCount))
 }
 
 async function escapeBoth(stick) {
@@ -169,7 +171,7 @@ async function escapeBoth(stick) {
   await visibleHUD()
   assert.equal(await score(), 1, 'eagle caught a rolling player')
   assert.ok((await speed()) > 7, 'rolling cancelled the steering finger')
-  assert.match(await text('atlasOpen'), /1\s*\/\s*6/)
+  assert.ok((await text('atlasOpen')).includes('1/' + waveCount))
   await waitForWarning(/大手|手掌|抓捕/, 48)
   await step(14)
   assert.match(await text('navigate'), /红圈|躲开|离开/)
@@ -184,7 +186,7 @@ async function escapeBoth(stick) {
   await step(4)
   await visibleHUD()
   assert.equal(await score(), 2, 'braking after lock did not evade the hand')
-  assert.match(await text('atlasOpen'), /2\s*\/\s*6/)
+  assert.ok((await text('atlasOpen')).includes('2/' + waveCount))
   await shot('06-safe')
   console.log('multi-touch eagle roll and hand braking passed')
 }

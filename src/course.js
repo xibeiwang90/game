@@ -437,12 +437,19 @@ export class Run {
     }
     if (!this.options.story)
       for (const f of feathers)
-        if (!this.feathers.has(f.i) && dist(f, this) < 2.1 && Math.abs(this.y - f.y) < 3) this.award(f)
+        if (
+          (!this.trip || this.trip.task.kind === 'friend' + f.i) &&
+          !this.feathers.has(f.i) &&
+          dist(f, this) < 2.1 &&
+          Math.abs(this.y - f.y) < 3
+        )
+          this.award(f)
     if (
+      !this.wing &&
       (!this.map.dodge || this.ride.passed) &&
       (this.map.race || this.feathers.size === 3) &&
       (!this.trip || this.trip.done) &&
-      (this.map.race
+      (this.map.race || this.map.short || this.map.dodge
         ? dist(this, exit) < 2.1
         : Math.abs(this.x - exit.x) < 3.2 && Math.abs(this.z - exit.z) < 1.15) &&
       this.y >= exit.y - 0.1

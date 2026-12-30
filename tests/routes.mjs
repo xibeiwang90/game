@@ -1,5 +1,5 @@
 import { strict as assert } from 'node:assert'
-import { Run, dist, ground } from '../src/course.js'
+import { Run, dist, ground, SPRINT, CRUISE } from '../src/course.js'
 import { worlds } from '../src/worlds.js'
 import { destination } from '../src/journeys.js'
 import { stories } from '../src/tasks.js'
@@ -12,12 +12,14 @@ export function plan(
   sprint = false,
   variant = 8642,
   pace = 'normal',
+  story = true,
 ) {
   const steps = []
-  const r = new Run(() => {}, w.map, { bird, food, story: true, long: true, variant, pace }),
+  const r = new Run(() => {}, w.map, { bird, food, story, long: !w.map.short, balance: true, variant, pace }),
     q = r.trip
   r.beginAdventure(w.id)
   let heading = 0,
+    travelled = 0,
     moving = false,
     previous = '',
     visited = 0,
@@ -38,8 +40,12 @@ export function plan(
   function wait(n = 1) {
     if (steps.at(-1)?.[0] === 'wait') steps.at(-1)[1] += n
     else push('wait', n)
-    const input = moving ? { x: Math.sin(heading), z: -Math.cos(heading), limit: sprint ? 14 : 8 } : {}
-    for (let i = 0; i < 9 * n; i++) r.tick(1 / 120, input)
+    const input = moving ? { x: Math.sin(heading), z: -Math.cos(heading), limit: sprint ? SPRINT : CRUISE } : {}
+    for (let i = 0; i < 9 * n; i++) {
+      const { x, z, flight } = r
+      r.tick(1 / 120, input)
+      if (!flight) travelled += Math.hypot(r.x - x, r.z - z)
+    }
   }
   function act(k) {
     r.press(k)
@@ -149,7 +155,7 @@ export function plan(
   assert.equal(r.deaths, 0)
   assert.equal(q.delivered, q.info.total)
   assert.ok(q.done)
-  return { seconds: r.age, steps, r }
+  return { seconds: r.age, travelled, steps, r }
 }
 
 if (process.argv[1]?.replaceAll('\\', '/').endsWith('/routes.mjs')) {

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import { strict as assert } from 'node:assert'
-import { Run } from '../src/course.js'
+import { Run, CRUISE, SPRINT } from '../src/course.js'
 import { trials, dash } from './dodge-plan.mjs'
 
 const forest = trials.find((w) => w.id === 'forest')
@@ -39,7 +39,7 @@ test('A hand target stops tracking when locked, unlike a moving bird', () => {
 test('Three clean dodges open the gate only after the last wave, with extra chances for misses', () => {
   const r = reset(),
     q = r.ride
-  q.count = 6
+  q.count = q.waves.length
   q.avoided = 2
   r.trip.next = r.trip.route.length - 1
   r.x = r.map.exit.x
@@ -54,7 +54,7 @@ test('Three clean dodges open the gate only after the last wave, with extra chan
   advance(r, Math.floor((q.attack.duration - 0.3) * 120))
   r.press('roll')
   advance(r, 40)
-  assert.equal(q.count, 7)
+  assert.equal(q.count, q.waves.length + 1)
   assert.ok(q.passed)
   assert.ok(r.done)
 })
@@ -73,6 +73,25 @@ test('A straight sprint is stable. Timely braking after a sharp turn prevents a 
   assert.equal(turn(true).spills, 0)
   assert.equal(turn(false).down.reason, 'balance')
 })
-test('All four challenge courses can be cleared without a hit or a fall', () => {
-  for (const w of trials) assert.equal(dash(w).r.ride.avoided, w.map.dodge.waves.length)
-})
+for (const w of trials) {
+  test(w.id + ' has attacks throughout the run and room to transfer safely', () => {
+    const waves = w.map.dodge.waves
+    assert.deepEqual(new Set(waves.map((a) => a.type)), new Set(['eagle', 'hand', 'monster']))
+    assert.ok(waves.at(-1).metres > w.metrics.length - 100)
+    for (let i = 1; i < waves.length; i++)
+      assert.ok(waves[i].metres - waves[i - 1].metres <= 120)
+    w.map.route.forEach((p, i) => {
+      if (p.kind !== 'launch' && p.kind !== 'end') return
+      const start = w.metrics.metres[i]
+      const end = p.kind === 'launch' ? w.metrics.metres[i + 1] : start
+      assert.ok(waves.every((a) => a.metres <= start - 40 || a.metres > end))
+    })
+  })
+  test(w.id + ' takes at least two minutes without a hit or fall, even sprinting', () => {
+    for (const limit of [CRUISE, SPRINT]) {
+      const { r, seconds } = dash(w, 'macaw', 'seed', limit)
+      assert.equal(r.ride.avoided, w.map.dodge.waves.length)
+      assert.ok(seconds >= 120)
+    }
+  })
+}

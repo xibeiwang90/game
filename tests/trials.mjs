@@ -52,22 +52,33 @@ try {
   })
   record.trip.advance()
   const saved = JSON.stringify(record.trip.saved)
-  await p.evaluate((value) => localStorage.setItem('parrot-long-walk-v1-forest', value), saved)
+  await p.evaluate((value) => {
+    localStorage.setItem('parrot-long-walk-v1-forest', value)
+    localStorage.setItem(
+      'parrot-journal',
+      JSON.stringify({ xp: 165, races: { 'home-0': { stars: 3, time: 18 } } }),
+    )
+  }, saved)
   await step(13)
   await click('profileOpen')
   await click('showRaces')
   await shot('select')
   assert.equal(await p.locator('#raceTrack button').count(), 12)
+  assert.match(await p.locator('#cup-home-0 small').innerText(), /目标/)
+  assert.equal(await p.locator('#cup-home-0 strong').innerText(), '★★★')
   await click('cup-home-0')
+  const times = new Map()
   for (const stage of sprintCup) {
     const w = timed(
       stages.find((w) => w.id === stage.world),
       stage,
     )
-    const { r, steps } = plan(w)
+    const { r, steps } = plan(w, 'cockatiel', 'cheese', true)
     const result = podium(r)
+    assert.ok(result.time >= 120, stage.name)
     await el('pause').waitFor()
     assert.equal(await p.getAttribute('body', 'data-race'), 'true')
+    await p.keyboard.down('Shift')
     let shotDone = false,
       elapsed = 0
     for (const [k, n] of steps) {
@@ -83,14 +94,24 @@ try {
       else if (k === 'finish') await step(26)
       else if (k !== 'scene') await p.keyboard.press(k)
     }
+    await p.keyboard.up('Shift')
     if ((await p.getAttribute('body', 'data-mode')) !== 'win')
       console.log(await el('navigate').textContent(), errors)
     assert.equal(await p.getAttribute('body', 'data-mode'), 'win')
     const title = await el('winner').innerText()
     assert.ok(title.includes(stage.name), title)
-    assert.match(await el('result').innerText(), new RegExp(result.time.toFixed(2) + ' 秒'))
+    const label = result.time.toFixed(2) + ' 秒'
+    assert.equal(await el('result').innerText(), label)
+    assert.ok((await el('best').innerText()).includes('最佳 ' + label))
+    times.set(stage.id, label)
     const book = await p.evaluate(() => JSON.parse(localStorage.getItem('parrot-journal')))
-    assert.equal(book.races[stage.id].stars, result.stars)
+    const best = book.races[stage.id]
+    assert.equal(best.time, result.time)
+    if (stage === sprintCup[0]) {
+      assert.equal(best.legacyTime, 18)
+      assert.equal(best.stars, 3)
+      assert.equal(book.xp, 165)
+    } else assert.equal(best.stars, result.stars)
     assert.equal(await p.evaluate(() => localStorage.getItem('parrot-long-walk-v1-forest')), saved)
     console.log(stage.name, await el('result').innerText(), await el('resultLine').innerText())
     if (stage !== sprintCup.at(-1)) await click('next')
@@ -99,7 +120,8 @@ try {
   await click('winHome')
   await el('raceTrack').waitFor()
   await shot('medals')
-  assert.equal(await p.locator('#raceTrack small', { hasText: '最佳' }).count(), 12)
+  for (const [id, label] of times)
+    assert.equal(await p.locator('#cup-' + id + ' small').innerText(), '最佳 ' + label)
   await click('showStamps')
   await click('prism')
   await click('showTrips')

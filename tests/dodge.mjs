@@ -1,8 +1,10 @@
 import { strict as assert } from 'node:assert'
 import { chromium } from 'playwright-core'
 import { mkdir } from 'node:fs/promises'
+import { CRUISE, SPRINT } from '../src/course.js'
 import { trials, dash } from './dodge-plan.mjs'
 
+const sprint = process.argv.includes('--sprint')
 const browser = await chromium.launch({
   channel: process.argv.includes('--edge') ? 'msedge' : 'chrome',
   headless: true,
@@ -59,13 +61,14 @@ try {
     assert.equal(await by('dodge').getAttribute('aria-pressed'), 'true')
   }
   for (const w of [...trials].sort((a, b) => Number(b.id === 'forest') - Number(a.id === 'forest'))) {
-    const { events, r, seconds } = dash(w)
+    const { events, r, seconds } = dash(w, 'macaw', 'seed', sprint ? SPRINT : CRUISE)
     await enter(w.id)
     await click('itinerary')
     await page.waitForTimeout(320)
     await snap('atlas')
     await key('Escape')
     await click('start')
+    if (sprint) await page.keyboard.down('Shift')
     for (const [k, n] of events) {
       if (k === 'wait') await step(n)
       else if (k === 'go') await page.keyboard.down('w')
@@ -73,6 +76,7 @@ try {
       else if (k === 'snap') await snap(n)
       else await key(k)
     }
+    if (sprint) await page.keyboard.up('Shift')
     await snap('finish')
     await step(24)
     await page.waitForTimeout(345)

@@ -23,7 +23,7 @@ import { createFriend, makePrize } from './friends.js'
 const species = { macaw: hero, cockatiel, lovebird, conure }
 import { themedProps, goalArch } from './themes.js'
 import { createProps } from './obstacles.js'
-import { RADIUS, clamp, smooth, padsOf, dist, azimuth, delta } from './course.js'
+import { RADIUS, clamp, smooth, padsOf, dist, azimuth, delta, ground } from './course.js'
 
 import { arch, feather } from './treasures.js'
 
@@ -360,10 +360,7 @@ export async function createView(renderer, world, options) {
   })
   const portal = goalArch(world.id, arch)
   portal.position.set(exit.x, exit.y, exit.z)
-  if (world.map.race) {
-    const p = world.map.route.at(-2)
-    portal.rotation.y = Math.atan2(p.x - exit.x, p.z - exit.z)
-  }
+  portal.rotation.y = world.map.exitYaw ?? 0
   portal.visible = !world.map.open
   scene.add(portal)
   const rings = windGates(scene, world.map),
@@ -803,7 +800,13 @@ export async function createView(renderer, world, options) {
     const focusY = root.position.y - (hit?.height ?? 0) + focusDrop + 0.93 - 0.31 * rolling
     const cx = x + focusX - sin(camYaw) * back,
       cz = z + focusZ + cos(camYaw) * back
-    const cy = follow + 2.29 + sin(pitch) * distBack
+    let cy = follow + 2.29 + sin(pitch) * distBack
+    if (world.map.region === 'home' && airborne) {
+      // A steep camera orbit must stay below the lamps and the lower corridor beams.
+      const floor = ground(cx, cz, world.map) ?? run.land
+      const clearance = floor?.bridge || run.land?.bridge ? 12 : 13.8
+      cy = Math.min(cy, Math.min(floor?.y ?? run.lastFloor, run.lastFloor) + clearance)
+    }
     const menuH = portrait ? Math.max(12.8, 6.1 / camera.aspect) : Math.max(7.08, 9.5 / camera.aspect)
     const angle = mix(portrait ? 43 : 39, fov + 4.7 * sway, b)
     const menuD = menuH / (2 * Math.tan(T.MathUtils.degToRad((portrait ? 43 : 39) * 0.5)))

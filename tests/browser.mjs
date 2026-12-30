@@ -1,6 +1,7 @@
 // Run against the offline build with npm run test:browser.
 import assert from 'node:assert/strict'
 import { launchPage } from './launch-page.mjs'
+import { worlds, route, routeInput } from './worlds.mjs'
 
 const touch = process.argv.includes('--touch')
 const { browser, page } = await launchPage(
@@ -50,7 +51,7 @@ try {
   const down = (k) => page.keyboard.down(k)
   const up = (k) => page.keyboard.up(k)
 
-  // Track the uncollected red feather on the minimap. Measuring the rendered
+  // Track the orange centre of the first waypoint on the minimap. Measuring the rendered
   // marker lets us distinguish north, south and strafing without game hooks.
   async function beacon() {
     const marker = await el('map').evaluate((canvas) => {
@@ -60,7 +61,7 @@ try {
         y = 0,
         n = 0
       for (let j = 0; j < data.length; j += 4) {
-        if (data[j] > 165 && data[j + 1] < 78 && data[j + 2] > 30 && data[j + 2] < 110) {
+        if (data[j] === 255 && data[j + 1] === 131 && data[j + 2] === 41) {
           x += (j / 4) % w
           y += Math.floor(j / (4 * w))
           n++
@@ -68,7 +69,7 @@ try {
       }
       return { x: x / n, y: y / n, n }
     })
-    assert.ok(marker.n > 50, 'Red feather is missing from the minimap')
+    assert.ok(marker.n > 50, 'Route marker is missing from the minimap')
     return marker
   }
 
@@ -126,7 +127,7 @@ try {
     assert.match(await text('quest'), /0\s*\/\s*3/)
   }
 
-  await page.goto(new URL('../index.html?scene=island&mode=classic', import.meta.url).href)
+  await page.goto(new URL('../index.html?scene=island&mode=classic&variant=8642', import.meta.url).href)
   await enter()
   assert.equal(await el('sound').getAttribute('aria-label'), '关闭声音')
   await click('sound')
@@ -249,41 +250,48 @@ try {
   assert.equal(await text('score'), retained)
   await reset()
 
-  // Take the middle bridge to the red feather. First jump the fallen log,
-  // then run into the low branch and recover with the roll control.
-  if (touch) await stick(0, -0.57)
-  else await down('w')
-  await advance(19)
-  await visible('trouble')
-  assert.match(await text('trouble'), /倒木.*跳/)
-  assert.equal(await el('trouble').getAttribute('data-action'), 'jump')
-  if (touch) {
-    await sendTouch('touchStart', await finger('stick', 0, -0.57), await finger('jump'))
-    await sendTouch('touchEnd', await finger('jump'))
-  } else await key('Space')
-  await advance(3)
-  assert.ok(await el('hint').isHidden(), 'Jump should clear the log hint')
-  assert.ok(await el('trouble').isHidden(), 'Jump should clear the obstacle warning')
-  await advance(56)
-  assert.match(await text('hint'), /低枝/)
-  assert.equal(await speed(), 0)
-  if (touch) {
-    await release()
-    await click('roll')
-    await stick(0, -0.57)
-  } else await key('j')
-  await advance(15)
-  if (touch) await release()
-  else await up('w')
+  // The house route has both a jump hoop and low doors before its first feather.
+  await click('pause')
+  await click('pauseHome')
+  await click('pick-home')
+  await visible('start')
+  await click('start')
+  const home = worlds.find((w) => w.id === 'home')
+  const input = routeInput(page, advance, device)
+  let goal,
+    jumped = false,
+    rolled = false
+  for (const [k, n] of route(home, false).steps) {
+    if (k === 'scene') {
+      if (goal?.kind.startsWith('friend')) break
+      goal = home.map.route[n]
+      continue
+    }
+    if (k === 'Space' && goal.kind === 'jump') {
+      assert.match(await text('trouble'), /跳/)
+      assert.equal(await el('trouble').getAttribute('data-action'), 'jump')
+      jumped = true
+    }
+    if (k === 'j' && goal.kind === 'duck') {
+      assert.match(await text('navigate'), /翻滚/)
+      assert.equal(await el('trouble').getAttribute('data-action'), 'roll')
+      rolled = true
+    }
+    await input(k, n)
+    if (k === 'wait' && jumped && goal.kind === 'jump')
+      assert.ok(await el('trouble').isHidden(), 'Jump should clear the obstacle warning')
+  }
+  await input('stop')
   await advance(5)
+  assert.ok(jumped && rolled, 'The route should exercise both jump and roll')
   assert.match(await text('quest'), /1\s*\/\s*3/)
   assert.equal(await page.locator('#plumes .got').count(), 1)
   const count = Number(await text('score'))
-  assert.ok(count >= 10, 'The centre bridge should lead through a trail of seeds')
+  assert.ok(count >= 10, 'The first stretch should lead through a trail of seeds')
   if (touch) await click('pause')
   else await key('p')
   await visible('rest')
-  assert.match(await text('summary'), /彩羽广场/)
+  assert.ok((await text('summary')).includes(goal.name))
   await click('pauseHome')
   await visible('start')
   await page.reload()
@@ -294,7 +302,7 @@ try {
   assert.equal(await text('score'), '0')
   assert.deepEqual(errors, [])
   console.log(
-    `Offline ${touch ? 'touch' : 'keyboard and mouse'} checks passed. Collected ${count} seeds and the red feather.`,
+    `Offline ${touch ? 'touch' : 'keyboard and mouse'} checks passed. Collected ${count} seeds and the first feather.`,
   )
 } catch (err) {
   if (errors.length) console.error(errors)

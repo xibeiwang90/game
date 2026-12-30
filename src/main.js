@@ -111,7 +111,8 @@ function updateSceneLabels() {
     setupSky(world)
   }
   $('healthHelp').hidden = !!(world.map.dodge || world.map.race)
-  $('guide').lastElementChild.innerHTML = team.long ? '<kbd>C</kbd> 对准目标' : '滚轮调速'
+  $('staminaHelp').hidden = !!world.map.short
+  $('guide').lastElementChild.innerHTML = game.trip ? '<kbd>C</kbd> 对准目标' : '滚轮调速'
   for (const w of worlds) {
     const btn = $('pick-' + w.id)
     const result = record(scoreKey(w))
@@ -125,12 +126,16 @@ function updateSceneLabels() {
       icon.innerHTML = stamp(w)
       btn.append(icon)
     }
-    btn.title =
-      result && team.dodge
-        ? w.name + ' · 最佳 ' + result.mistakes + ' 次失误 · ' + result.time + ' 秒'
-        : result
-          ? w.name + ' · 最佳 ' + result.score + ' / ' + w.map.seeds.length + ' 颗 · ' + result.time + ' 秒'
-          : w.name
+    btn.title = w.name
+    if (!result) continue
+    if ((team.dodge || world.map.short) && !result.metres) {
+      btn.title += ' · 旧路线已通关'
+      continue
+    }
+    const stat = team.dodge
+      ? result.mistakes + ' 次失误'
+      : result.score + ' / ' + (result.total ?? w.map.seeds.length) + ' 颗'
+    btn.title += ' · 最佳 ' + stat + ' · ' + result.time + ' 秒'
   }
 }
 function setMode(next) {
@@ -169,10 +174,12 @@ function setMode(next) {
       phrasing($('quickHelp').textContent) +
       (team.story ? (mobile ? ' 靠近彩羽，点提示帮助伙伴。' : ' 靠近彩羽，按 F 帮助伙伴。') : '')
   }
-  if (mode === 'pause' && game.trip) {
+  if (mode === 'pause' && world.map.short) {
+    const help = mobile ? '靠近彩羽后点提示帮助伙伴。' : '靠近彩羽后按 F 帮助伙伴。'
     $('quickHelp').textContent =
-      (mobile ? '点方向箭头对准目标，点进度条看全图。' : '按 C 对准下个路标，M 看全图，F 互动。') +
-      '已自动存档，返回选关可继续。重新开始会清空本局进度。'
+      (mobile ? '点方向箭头对准目标，点进度条看全图。' : '按 C 对准下个路标，M 看全图。') +
+      (team.story ? help : '沿路收集三根彩羽。') +
+      '返回选关会结束本局。'
   }
   if (mode === 'pause') {
     $('toggleLook').textContent = '镜头 · ' + (team.freeLook ? '手动' : '跟随')
@@ -210,8 +217,10 @@ function setMode(next) {
       $('quickHelp').textContent =
         goalLine(game) +
         '。' +
-        (mobile ? '松开摇杆稳住坐骑。' : 'C 对准路标，M 看全图，F 互动。松开方向恢复平衡。') +
-        '回选关可续玩，重新开始会重排袭击并重置本局。'
+        (mobile
+          ? '点起飞，长按上升或下降。点落地后做任务。'
+          : 'K 起降，空格上升，J 下降。C 对准路标，M 看全图，落地后按 F 互动。') +
+        '回选关可续玩，重新开始会重置本局。'
     }
     if (world.map.race) {
       $('quickHelp').textContent =
@@ -401,7 +410,7 @@ function onEvent(name, p) {
   }
   if (name === 'takeoff') {
     if (!mobile && game.map.open) notice('', 0)
-    else notice(mobile ? '按住上升或下降，点落地收翼' : '空格上升 · J 下降 · 越过路标后收翼', 1.6)
+    else notice(mobile ? '按住上升或下降，点落地收翼' : '空格上升 · J 下降 · K 落地', 1.6)
     sound.cue('jump')
     return
   }
@@ -505,7 +514,7 @@ function onEvent(name, p) {
     notice(
       game.feathers.size === 3
         ? game.trip
-          ? '三位伙伴到齐！继续沿路线前进'
+          ? (team.story ? '三位伙伴到齐！' : '彩羽集齐！') + '继续沿路线前进'
           : (team.story ? story().tasks[p.i][3] + ' ' : '彩羽集齐！') + world.returnTo
         : team.story
           ? story().tasks[p.i][3] + '　' + story().friends[p.i] + '加入队伍'
@@ -547,10 +556,15 @@ function onEvent(name, p) {
       return
     }
     if (game.trip) saveRoute(world)
-    const result = { score: game.picked.size, time: Number(game.age.toFixed(1)) }
+    const result = { score: game.picked.size, total: world.map.seeds.length, time: Number(game.age.toFixed(1)) }
+    if (world.map.short || team.dodge) {
+      result.metres = Math.round(world.metrics.length)
+      if (best) result.legacy = best.metres ? best.legacy : best
+    }
     if (team.dodge) result.mistakes = game.ride.hits + game.ride.spills + game.deaths
     const isBest =
       !best ||
+      result.metres !== best.metres ||
       (team.dodge && result.mistakes !== best.mistakes
         ? result.mistakes < best.mistakes
         : best.score < result.score || (best.score === result.score && best.time > result.time))
@@ -833,15 +847,6 @@ const refreshProfile = passport({
 })
 const tripHud = travelUI({ ...context, world: () => world, input, refresh: () => updateHud(0) })
 const taskTick = missions({ ...context, world: () => world, sound, update: () => updateHud(0) })
-$('takeoff').addEventListener('pointerdown', (e) => {
-  if (mode !== 'play' || game.multiplayer?.locked || e.button !== 0) return
-  e.preventDefault()
-  game.press('fly')
-})
-$('takeoff').addEventListener('click', (e) => {
-  e.currentTarget.blur()
-  if (e.detail === 0 && mode === 'play' && !game.multiplayer?.locked) game.press('fly')
-})
 bind('crossWorld', async () => {
   if (mode !== 'pause') return
   const open = !team.open

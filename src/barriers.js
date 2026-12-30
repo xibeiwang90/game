@@ -41,9 +41,7 @@ export function barriersOf(map) {
     }
   }
   if (!map.open) {
-    // The trial portal faces the final approach, just as in view.js.
-    const p = map.race && map.route.at(-2)
-    const yaw = p ? Math.atan2(p.x - map.exit.x, p.z - map.exit.z) : 0
+    const yaw = map.exitYaw ?? 0
     const arch = map.region === 'island' || map.bridgeStyle === 'timber' ? arches.island : arches.standard
     list.push({ ...map.exit, kind: 'finish', scale: 1, angle: yaw + Math.PI / 2, arch })
   }

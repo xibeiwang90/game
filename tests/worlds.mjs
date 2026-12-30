@@ -1,108 +1,81 @@
 import { strict as assert } from 'node:assert'
 import { chromium } from 'playwright-core'
 import { mkdir } from 'node:fs/promises'
-import { Run, azimuth, dist, obstacleDistance } from '../src/course.js'
-import { worlds } from '../src/worlds.js'
+import { destination } from '../src/journeys.js'
+import { worlds as scenes } from '../src/worlds.js'
+import { plan } from './routes.mjs'
 import { stories } from '../src/tasks.js'
 import { birds, foods } from '../src/roster.js'
 import { solve } from './solve.mjs'
 
 const adventure = process.argv.includes('--adventure')
-const options = adventure
-  ? { story: true, bird: 'cockatiel', food: 'cheese' }
-  : { story: false, bird: 'macaw', food: 'seed' }
-const route = {
-  home: [[-31, 2.8], 'west', [-31, -28], 'hub', [31, -28], 'east', [31, -28], 'hub'],
-  snow: [[0, -5], [-11, -11], 'west', 'east', [11, -68], 'hub'],
-  forest: [[0, -12], 'west', 'east', [0, -12], 'hub'],
-  island: [[0, 0], 'west', 'hub', 'east', 'hub'],
-}
-// Plan a sequence of mouse drags and W, Space, J at fixed 75ms intervals.
-// Only inputs are replayed in the page. Check progress via the visible UI.
-function plan({ map, id }, team = options) {
-  const run = new Run(() => {}, map, team)
-  const steps = []
-  let yaw = 0,
-    walking = false
-  function action(key) {
-    steps.push([key])
-    if (key === 'w') walking = !walking
-    else run.press(key === 'Space' ? 'jump' : 'roll')
-  }
-  function wait(n) {
-    if (steps.at(-1)?.[0] === 'wait') steps.at(-1)[1] += n
-    else steps.push(['wait', n])
-    for (let i = 0; i < n * 9; i++) run.tick(1 / 120, walking ? { x: Math.sin(yaw), z: -Math.cos(yaw) } : {})
-  }
-  function go(point) {
-    const to =
-      typeof point === 'string'
-        ? map.islands.find((i) => i.id === point)
-        : Array.isArray(point)
-          ? { x: point[0], z: point[1] }
-          : point
-    const dx = Math.round(azimuth(run, to) / 0.0051)
-    yaw = dx * 0.0051
-    steps.push(['aim', dx])
-    action('w')
-    let until = 130
-    while (!run.done && dist(run, to) > 1.05) {
-      if (map.trees && !run.air && !run.spin)
-        for (const timber of map.obstacles) {
-          const { along, over } = obstacleDistance(run, timber)
-          if (over && Math.abs(along) < 3.4 && along * Math.sin(yaw + timber.angle) < -0.5) {
-            action(timber.kind === 'log' ? 'Space' : 'j')
-            break
-          }
-        }
-      wait(1)
-      assert.ok(!run.crash, 'Hit ' + run.crash?.kind + ' at ' + run.x + ',' + run.z)
-      if (run.blocked && !run.spin && !run.air) action(run.blocked === 'log' ? 'Space' : 'j')
-      assert.ok(--until > 0, id + ' blocked heading to ' + to.x + ',' + to.z + ' from ' + run.x + ',' + run.z)
-    }
-    action('w')
-    wait(7)
-    if (typeof point === 'string') {
-      if (adventure && run.nearby) {
-        const f = run.nearby
-        steps.push(['interact', f.i, point])
-        run.award(f)
-      }
-      steps.push(['check', run.feathers.size, point])
-    }
-  }
-  for (const p of route[id]) go(p)
-  for (const pair of map.transfers) {
-    go(pair.p)
-    steps.push(['ready', pair.a])
-    action('Space')
-    wait(18)
-  }
-  go(map.exit)
-  wait(6)
-  steps.push(['arrive'])
-  wait(21)
-  assert.ok(run.done)
-  assert.equal(run.deaths, 0)
-  return steps
-}
-const runs = worlds.map((w) => plan(w))
-if (adventure && process.argv.includes('--matrix')) {
-  let combinations = 0
-  for (const bird of Object.keys(birds))
-    for (const food of Object.keys(foods))
-      for (const w of worlds) {
-        plan(w, { story: true, bird, food })
-        combinations++
-      }
-  console.log('All', combinations, 'team and level combinations reached the arch in a simulation.')
-}
 const shots = process.argv.includes('--shots')
-if (shots) await mkdir('.tools/qa', { recursive: true })
 const touch = process.argv.includes('--touch')
-if (process.argv.includes('--plan')) console.log('All four replays reach the goal.')
-else await testBuild()
-async function testBuild() {
+export const worlds = scenes.map((w) => destination(w, false))
+export function route(w, story, bird = story ? 'cockatiel' : 'macaw', food = story ? 'cheese' : 'seed') {
+  const run = plan(w, bird, food, false, 8642, 'normal', story)
+  assert.ok(run.seconds >= 120, w.id + ' ended after only ' + run.seconds + ' seconds')
+  return run
+}
+
+// Replay the same 75 ms actions at 8 m/s with the keyboard or the touch controls.
+export function routeInput(page, step, device) {
+  let finger
+  const send = (type, ...touchPoints) => device.send('Input.dispatchTouchEvent', { type, touchPoints })
+  async function walk() {
+    const { x, y, width, height } = await page.locator('#stick').boundingBox()
+    finger = { x: x + width / 2, y: y + height / 2, id: 1 }
+    await send('touchStart', finger)
+    finger.y -= 0.2 * width
+    await send('touchMove', finger)
+  }
+  return async (k, n) => {
+    if (k === 'wait') return step(n)
+    if (!device) {
+      if (k === 'go') return page.keyboard.down('w')
+      if (k === 'stop') return page.keyboard.up('w')
+      return page.keyboard.press(k)
+    }
+    if (k === 'go') return walk()
+    if (k === 'stop') {
+      finger = null
+      return send('touchEnd')
+    }
+    const id = { c: 'navigate', Space: 'jump', j: 'roll' }[k]
+    assert.ok(id, 'No matching touch button for ' + k)
+    const control = page.locator('#' + id)
+    if (!finger) return control.tap()
+    if (k === 'c') {
+      // Hold still before lifting the finger. A fling can consume the next compass tap.
+      await page.waitForTimeout(150)
+      await send('touchEnd')
+      await control.tap()
+      return walk()
+    }
+    const { x, y, width, height } = await control.boundingBox()
+    const button = { x: x + width / 2, y: y + height / 2, id: 2 }
+    await send('touchStart', finger, button)
+    await send('touchEnd', button)
+  }
+}
+
+if (process.argv[1]?.replaceAll('\\', '/').endsWith('/worlds.mjs')) {
+  const runs = worlds.map((w) => route(w, adventure))
+  if (adventure && process.argv.includes('--matrix')) {
+    let combinations = 0
+    for (const bird of Object.keys(birds))
+      for (const food of Object.keys(foods))
+        for (const w of worlds) {
+          route(w, true, bird, food)
+          combinations++
+        }
+    console.log('All', combinations, 'team and level combinations reached the arch in a simulation.')
+  }
+  if (shots) await mkdir('.tools/qa', { recursive: true })
+  if (process.argv.includes('--plan')) console.log('All four replays reach the goal.')
+  else await testBuild(runs)
+}
+async function testBuild(runs) {
   let browser, page
   const errors = []
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -158,6 +131,7 @@ async function testBuild() {
     const control = (id) => page.locator('#' + id)
     const click = (id) => (touch ? control(id).tap() : control(id).click())
     const key = (k) => page.keyboard.press(k)
+    const input = routeInput(page, step)
     const pic = async (name) => {
       if (shots)
         await page.screenshot({
@@ -166,7 +140,7 @@ async function testBuild() {
         })
     }
     await page.goto(
-      new URL('../index.html' + (adventure ? '?mode=short' : '?mode=classic'), import.meta.url).href,
+      new URL('../index.html?variant=8642&mode=' + (adventure ? 'short' : 'classic'), import.meta.url).href,
     )
     await control('start').waitFor()
     for (const [i, w] of worlds.entries()) {
@@ -180,54 +154,67 @@ async function testBuild() {
         await page.waitForTimeout(630)
         await pic(id + '-menu')
       }
+      if (touch) {
+        assert.match(await control('itinerary').innerText(), /公里/)
+        await click('itinerary')
+        assert.equal(await page.getAttribute('body', 'data-mode'), 'atlas')
+        assert.equal(await page.locator('#stops li').count(), w.metrics.chapters.length)
+        assert.ok((await control('atlasTitle').innerText()).includes(adventure ? stories[id].title : '自由跑酷'))
+        assert.match(await control('detail').innerText(), /公里.*彩羽 0\/3/)
+        await click('backToGame')
+      }
       await click('start')
       await step(20)
       await pic(id + '-play')
       assert.equal(await control('score').innerText(), '0')
       assert.equal(await control('total').innerText(), '/ ' + w.map.seeds.length)
+      assert.ok(await control('navigate').isVisible())
       if (touch) {
         assert.ok(await control('stick').isVisible())
+        assert.match(await control('atlasOpen').innerText(), /0%/)
+        await click('navigate')
         await click('jump')
         await step(15)
         await click('pause')
         await click('pauseHome')
         continue
       }
-      let walking = false
-      for (const [k, arg, zone] of runs[i]) {
-        if (k === 'aim') {
-          await key('v')
-          const x = arg < 0 ? 735 : 120
-          await page.mouse.move(x, 204)
-          await page.mouse.down()
-          await page.mouse.move(x + arg, 204)
-          await page.mouse.up()
-        } else if (k === 'w') {
-          walking = !walking
-          await page.keyboard[walking ? 'down' : 'up']('w')
-        } else if (k === 'wait') await step(arg)
-        else if (k === 'interact') {
-          assert.ok(await control('talk').isVisible(), 'No talk at ' + zone)
-          const kind = stories[id].tasks[arg][0]
-          await pic(id + '-' + zone + '-meet')
+      let goal,
+        feathers = 0
+      for (const [k, arg] of runs[i].steps) {
+        if (k === 'scene' || k === 'finish') {
+          if (goal?.startsWith('friend')) {
+            assert.equal(await page.locator('#plumes .got').count(), ++feathers)
+            await pic(id + '-' + goal)
+          }
+          if (k === 'finish') {
+            assert.equal(feathers, 3)
+            await pic(id + '-arch')
+            await step(23)
+          } else goal = w.map.route[arg].kind
+        } else if (k === 'help') {
+          assert.ok(adventure && (await control('talk').isVisible()), 'No talk at ' + goal)
+          assert.equal(arg, stories[id].tasks[+goal.at(-1)][0])
+          await pic(id + '-' + goal + '-meet')
           await key('f')
-          await step(4)
-          assert.equal(await control('panel').getAttribute('data-kind'), kind)
-          await page.waitForTimeout(320)
-          await pic(id + '-' + kind)
-          await solve(kind, { page, step, key, control, click })
+          await step(2)
+          assert.equal(await page.getAttribute('body', 'data-mode'), 'quest')
+          assert.equal(await control('panel').getAttribute('data-kind'), arg)
+          if (shots) await page.waitForTimeout(320)
+          await pic(id + '-' + arg)
+          await solve(arg, { page, step, key, control, click })
           assert.equal(await page.getAttribute('body', 'data-mode'), 'play')
-        } else if (k === 'check') {
-          assert.equal(await page.locator('#plumes .got').count(), arg)
-          await pic(id + '-' + zone)
-        } else if (k === 'ready') {
-          assert.match(await control('hint').innerText(), adventure ? /换乘/ : /换籽/)
-          await pic(id + '-jump-' + arg)
-        } else if (k === 'arrive') await pic(id + '-arch')
-        else await key(k)
+        } else {
+          if (k === 'Space' && goal === 'launch') {
+            assert.match(await control('navigate').innerText(), /跳跃|换乘|换籽/)
+            await pic(id + '-jump-' + feathers)
+          }
+          await input(k, arg)
+        }
       }
       assert.equal(await page.getAttribute('body', 'data-mode'), 'win')
       assert.equal(await control('winner').innerText(), adventure ? stories[id].end : w.win)
+      assert.ok((await control('resultLine').innerText()).includes(runs[i].seconds.toFixed(1) + ' 秒'))
       if (adventure) {
         assert.ok((await control('medal').innerText()).includes(stories[id].medal))
         await page.waitForTimeout(340)

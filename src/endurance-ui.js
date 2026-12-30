@@ -2,13 +2,8 @@ import { LAUNCH_COST, LOW } from './endurance.js'
 
 const $ = (id) => document.getElementById(id)
 
-export function enduranceHud(r) {
+export function enduranceHud(r, visible) {
   const meter = $('stamina')
-  const visible =
-    r.map.open ||
-    (r.map.region &&
-      !r.map.race &&
-      (r.wing || r.stamina < 100 || r.energized > 0 || r.trip?.goal.kind === 'jump'))
   if (!visible) {
     if (!meter.hidden) meter.hidden = true
     return

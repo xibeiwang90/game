@@ -1,10 +1,10 @@
 import { strict as assert } from 'node:assert'
-import { Run, dist } from '../src/course.js'
+import { Run, dist, CRUISE, SPRINT } from '../src/course.js'
 import { worlds } from '../src/worlds.js'
 import { destination } from '../src/journeys.js'
 import { birds, foods } from '../src/roster.js'
 export const trials = worlds.map((w) => destination(w, true, true))
-export function dash(w, bird = 'macaw', food = 'seed') {
+export function dash(w, bird = 'macaw', food = 'seed', limit = CRUISE) {
   const events = [],
     log = [],
     r = new Run(
@@ -17,6 +17,7 @@ export function dash(w, bird = 'macaw', food = 'seed') {
     )
   let yaw = 0,
     walking = false,
+    travelled = 0,
     prev = 0
   function walk(v) {
     if (walking !== v) events.push([v ? 'go' : 'stop'])
@@ -25,8 +26,11 @@ export function dash(w, bird = 'macaw', food = 'seed') {
   function step(n) {
     if (events.at(-1)?.[0] === 'wait') events.at(-1)[1] += n
     else events.push(['wait', n])
-    for (let j = 0; j < n * 9; j++)
-      r.tick(1 / 120, walking ? { x: Math.sin(yaw), z: -Math.cos(yaw), limit: 8 } : {})
+    for (let j = 0; j < n * 9; j++) {
+      const { x, z, flight } = r
+      r.tick(1 / 120, walking ? { x: Math.sin(yaw), z: -Math.cos(yaw), limit } : {})
+      if (!flight) travelled += Math.hypot(r.x - x, r.z - z)
+    }
   }
   function face() {
     events.push(['c'])
@@ -42,7 +46,7 @@ export function dash(w, bird = 'macaw', food = 'seed') {
     const a = r.ride.attack,
       q = r.trip,
       d = dist(q.aim, r)
-    if (i > 1600 || r.deaths || r.ride.down)
+    if (i * 0.075 > (2 * w.metrics.length) / limit || r.deaths || r.ride.down)
       throw Error(
         [
           bird,
@@ -107,6 +111,10 @@ export function dash(w, bird = 'macaw', food = 'seed') {
   assert.equal(r.ride.spills, 0)
   assert.equal(r.deaths, 0)
   assert.equal(r.feathers.size, 3)
+  assert.equal(r.transfers, w.map.transfers.length)
+  // Count the actual path after cutting bends, excluding stops and transfer flights.
+  assert.ok(travelled >= SPRINT * 120, w.id + ' only covered ' + travelled + ' m')
+  assert.ok(r.age >= 120, w.id + ' finished too early at ' + r.age)
   return { events, r, seconds: r.age }
 }
 if (process.argv[1]?.replaceAll('\\', '/').endsWith('/dodge-plan.mjs')) {
@@ -115,8 +123,10 @@ if (process.argv[1]?.replaceAll('\\', '/').endsWith('/dodge-plan.mjs')) {
     for (const food of Object.keys(foods))
       for (const bird of Object.keys(birds)) {
         const { seconds } = dash(w, bird, food)
+        const sprint = dash(w, bird, food, SPRINT)
         count++
-        if (bird === 'macaw' && food === 'seed') console.log(w.id, seconds.toFixed(2), 'seconds')
+        if (bird === 'macaw' && food === 'seed')
+          console.log(w.id, seconds.toFixed(2), 'seconds, sprint', sprint.seconds.toFixed(2))
       }
     console.log('All', count, 'teams succeeded')
   }

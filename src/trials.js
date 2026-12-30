@@ -1,53 +1,53 @@
-// Independent time trials use disjoint sections of a full-size level. Anchors
-// are always walkable, with take-off/landing and pickup/delivery pairs intact.
-import { describeMap } from './expedition.js'
+// Each trial follows a continuous stretch of the full-size level. Stretches
+// overlap so even a sprint lasts two minutes, with transfers and errands intact.
+import { describeMap, routeSection } from './expedition.js'
 
 export const races = {
   home: [
-    ['草莓发条门', 2, 11, 32],
-    ['火箭弹跳赛', 30, 46, 55],
-    ['琴廊飞驰', 75, 92, 45],
+    ['草莓发条门', 0, 73, 180],
+    ['火箭弹跳赛', 13, 86, 170],
+    ['琴廊飞驰', 16, 92, 165],
   ],
   forest: [
-    ['溪谷追萤', 0, 10, 80],
-    ['晶窟花径', 27, 37, 67],
-    ['树冠滑翔', 55, 68, 76],
+    ['溪谷追萤', 0, 37, 180],
+    ['晶窟花径', 23, 56, 165],
+    ['树冠滑翔', 48, 86, 155],
   ],
   snow: [
-    ['松果急件', 0, 5, 36],
-    ['蓝镜冰湖', 5, 18, 85],
-    ['极光速递', 49, 57, 32],
+    ['松果急件', 0, 38, 165, 36],
+    ['蓝镜冰湖', 5, 48, 180],
+    ['极光速递', 18, 57, 150],
   ],
   island: [
-    ['海风跳台', 0, 8, 50],
-    ['瀑布航标', 24, 35, 60],
-    ['灯塔飞渡', 56, 72, 57],
+    ['海风跳台', 0, 42, 165, 41],
+    ['瀑布航标', 12, 54, 165],
+    ['灯塔飞渡', 24, 72, 175],
   ],
 }
 export const sprintCup = Object.entries(races).flatMap(([world, stages], z) =>
-  stages.map(([name, from, to, par], i) => ({
+  stages.map(([name, from, to, par, skipPickup], i) => ({
     id: world + '-' + i,
+    course: from + '-' + to,
     world,
     name,
     from,
     to,
     par,
+    skipPickup,
     pace: ['easy', 'normal', 'hard'][i],
     seed: 1741 + 133 * i + z,
   })),
 )
 export function timed(w, race) {
   const { from, to, par } = race
-  const route = w.map.route
-    .slice(from, to + 1)
-    .map((point, i) => ({ ...point, kind: i === 0 ? 'start' : i === to - from ? 'end' : point.kind }))
-  const near = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
-  const exit = route.at(-1)
-  const transfers = w.map.transfers.filter((pair) =>
-    route.some((p) => p.kind === 'launch' && near(p, pair.p) < 0.1),
-  )
-  const seeds = w.map.seeds.filter((s) => route.some((p) => near(p, s) < 36)).map((s, id) => ({ ...s, id }))
-  const map = { ...w.map, route, exit, transfers, seeds, feathers: [], race }
+  const route = w.map.route.slice(from, to + 1).map((point, i) => ({
+    ...point,
+    // Keep the bends, but skip friends and items whose delivery lies beyond the finish.
+    kind: point.kind.startsWith('friend') || from + i === race.skipPickup ? 'path' : point.kind,
+  }))
+  route[0].kind = 'start'
+  route.at(-1).kind = 'end'
+  const map = { ...routeSection(w.map, route, 36), race }
   const campaign = {
     ...w.campaign,
     title: race.name,

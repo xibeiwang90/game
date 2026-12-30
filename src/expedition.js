@@ -78,6 +78,20 @@ export const campaigns = {
     minutes: '约 9 分钟',
   },
 }
+// Sections share the scenery, but have their own pickups, usable transfers
+// and an arch that faces the final leg of the shorter route.
+export function routeSection(terrain, route, seedRadius = 33) {
+  const exit = route.at(-1),
+    previous = route.at(-2)
+  const exitYaw = Math.atan2(previous.x - exit.x, previous.z - exit.z)
+  const transfers = terrain.transfers.filter((t) =>
+    route.some((p) => p.kind === 'launch' && distance(p, t.p) < 0.1),
+  )
+  const seeds = terrain.seeds
+    .filter((p) => route.some((q) => distance(p, q) < seedRadius))
+    .map((p, id) => ({ ...p, id }))
+  return { ...terrain, route, exit, exitYaw, transfers, seeds, feathers: [] }
+}
 export function describeMap(map) {
   const chapters = [],
     metres = [0]
@@ -277,6 +291,8 @@ export class Expedition {
     }
     const k = p.kind,
       d = distance(r, p)
+    // A flyover can follow the route, but only the gold hoops are airborne tasks.
+    if (r.wing && k !== 'jump') return
     if (k === 'launch') {
       const to = this.route[this.next + 1]
       if (!r.air && distance(to, r) < 3.3) this.advance(this.next + 1)
@@ -292,7 +308,7 @@ export class Expedition {
       }
       return
     }
-    if (d > 4.65 || (!r.wing && Math.abs(r.y - p.y) > 6.25)) return
+    if (d > 4.65 || Math.abs(r.y - p.y) > 6.25) return
     if (k === 'jump') {
       const h = hoops(r.map).jumps.get(this.next)
       if (!r.air || r.y - p.y < 0.47 || Math.abs(alongHoop(h, r.x, r.z)) > 0.14) return

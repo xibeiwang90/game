@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Run, ground } from '../src/course.js'
+import { Run, ground, SPRINT } from '../src/course.js'
 import { regions, patrols, contracts } from '../src/waves.js'
 import { stages, plan } from './routes.mjs'
 import { timed, sprintCup, podium } from '../src/trials.js'
@@ -82,23 +82,36 @@ test('Evasion and balance skills differ across four birds in long mode', () => {
   assert.equal(normal.ride.spills, 1)
   assert.equal(normal.ride.down.reason, 'balance')
 })
-test('Each time trial can earn three stars and contains complete pickups and deliveries', () => {
+test('Every trial lasts at least two minutes at sprint speed and can earn three stars', () => {
   assert.equal(Object.keys(birds).length * Object.keys(foods).length, 36)
+  const pairs = { key: 'wind', swarm: 'lamp', parcel: 'post', shell: 'beacon' }
   for (const spec of sprintCup) {
     const w = timed(
       stages.find((s) => s.id === spec.world),
       spec,
     )
+    assert.ok(!w.map.route.some((p) => p.kind.startsWith('friend')), spec.name)
+    const errands = w.map.route
+      .map((p) => p.kind)
+      .filter((kind) => pairs[kind] || Object.values(pairs).includes(kind))
+    for (let i = 0; i < errands.length; i += 2) {
+      assert.ok(pairs[errands[i]], spec.name)
+      assert.equal(errands[i + 1], pairs[errands[i]], spec.name)
+    }
     let best = 0
     for (const sprint of [false, true]) {
-      const { r } = plan(w, 'cockatiel', 'cheese', sprint)
+      const { r, travelled } = plan(w, 'cockatiel', 'cheese', sprint)
+      assert.ok(travelled >= 120 * SPRINT, spec.name + ' ' + travelled)
+      assert.ok(r.age >= 120, spec.name + ' ' + r.age)
       assert.ok(r.ride.count > 0)
       assert.equal(r.trip.carry, '')
       assert.ok(r.done)
       best = Math.max(best, podium(r).stars)
     }
     if (best < 3) {
-      const { r } = plan(w, 'cockatoo', 'seed', true)
+      const { r, travelled } = plan(w, 'cockatoo', 'seed', true)
+      assert.ok(travelled >= 120 * SPRINT, spec.name + ' ' + travelled)
+      assert.ok(r.age >= 120, spec.name + ' ' + r.age)
       best = Math.max(best, podium(r).stars)
     }
     assert.equal(best, 3, spec.name)

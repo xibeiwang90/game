@@ -1,6 +1,6 @@
 import { chartSky, skyStops, resumeSky } from './sky-ui.js'
 import { treasureStats } from './score.js'
-import { pointAtRing } from './soar.js'
+import { pointAtRing, supportsFlight } from './soar.js'
 import { timberLead } from './limbs.js'
 import { doorLead } from './barriers.js'
 import { storage } from './profile.js'
@@ -11,7 +11,7 @@ import { stories } from './tasks.js'
 const $ = (id) => document.getElementById(id)
 const key = (w) => 'parrot-long-walk-v1-' + w.id
 export function saveRoute(w, r) {
-  if (w.map.race || w.map.dodge) return
+  if (!w.map.region || w.map.race) return
   try {
     if (r?.trip && !r.vitals?.out) storage.setItem(key(w), JSON.stringify(r.trip.saved))
     else storage.removeItem(key(w))
@@ -34,7 +34,13 @@ export function resumeData(w) {
 const km = (d) => (Math.round(Math.round(d) / 10) / 100).toFixed(2) + ' 公里'
 const pct = (n, total) => Math.min(100, Math.max(0, Math.floor((100 * n) / total))) + '%'
 export function setupRoute(w) {
-  document.body.dataset.long = String(!!w.campaign)
+  document.body.dataset.long = String(!!w.map.route)
+  if (w.map.short) {
+    $('itinerary').innerHTML = '<span>路线图</span>' + km(w.metrics.length) + ' · 冲刺约 2 分半'
+    $('routeHelp').textContent += matchMedia('(pointer:coarse)').matches
+      ? '点箭头对准下个路标，点进度条看全图。'
+      : '按 C 对准下个路标，M 看全图。'
+  }
   if (!w.campaign) return
   const saved = resumeData(w)
   const label = saved ? '继续 · ' + pct(w.metrics.metres[saved.next - 1], w.metrics.length) : w.campaign.title
@@ -45,14 +51,14 @@ export function setupRoute(w) {
     (matchMedia('(pointer:coarse)').matches
       ? '点方向箭头对准目标，点进度条看全图。'
       : 'C 对准目标，M 打开全图，F 互动。') +
-    '每过一个路标自动存档。' +
+    (w.map.race ? '退出后可重新挑战。' : '每过一个路标自动存档。') +
     (w.map.region
       ? ' 注意' + regions[w.id].map((id) => foes[id][0]).join('和') + '，急转失衡时松开方向。'
       : '')
-  if (w.map.region && !w.map.race)
+  if (supportsFlight(w.map))
     $('routeHelp').textContent += matchMedia('(pointer:coarse)').matches
-      ? '跳跃点旁可点起飞。'
-      : '跳跃点旁可按 K 短飞。'
+      ? '点「起飞」自由飞行，长按升降键调高度，点「落地」做任务。'
+      : 'K 起飞或落地，空格上升，J 下降。落地后做任务。'
   if (w.map.dodge)
     $('routeHelp').textContent = w.campaign.intro + ' 猛禽可翻滚躲开，大手要离开红圈，毛刺怪可以跳过去。'
   $('itinerary').innerHTML = '<span>路线图</span>' + km(w.metrics.length) + ' · ' + w.campaign.minutes
@@ -89,14 +95,17 @@ function chart(w, r) {
     ctx.lineWidth = s
     ctx.stroke()
   }
-  for (const p of w.map.dodge ? [] : w.map.islands) {
+  // Keep the full terrain and its side paths on the long campaign chart.
+  // Sections end earlier, so drawing the rest of the trail is misleading.
+  const terrain = w.map.region && !w.map.race
+  for (const p of terrain ? w.map.islands : []) {
     const [x, z] = xy(p)
     if (p.w) {
       ctx.fillStyle = '#effada45'
       ctx.fillRect(x - p.w * scale * 0.5, z - p.d * scale * 0.5, p.w * scale, p.d * scale)
     } else disk(x, z, p.r * scale + 1, '#84f0b748')
   }
-  for (const p of w.map.dodge ? [] : w.map.bridges) {
+  for (const p of terrain ? w.map.bridges : []) {
     const a = xy({ x: p.x1, z: p.z1 }),
       b = xy({ x: p.x2, z: p.z2 })
     ctx.strokeStyle = '#c4ffe65c'
@@ -110,11 +119,11 @@ function chart(w, r) {
   const nodes = new Map(w.map.islands.map((p) => [p.id, p]))
   ctx.setLineDash([2, 3])
   for (const b of w.map.bridges) {
-    if (!w.map.dodge && (b.fork || b.branch)) stroke([nodes.get(b.a), nodes.get(b.b)], '#8affef', 2.7)
+    if (terrain && (b.fork || b.branch)) stroke([nodes.get(b.a), nodes.get(b.b)], '#8affef', 2.7)
   }
   ctx.setLineDash([])
   for (const p of w.map.islands) {
-    if (!w.map.dodge && p.kind === 'detour') disk(...xy(p), 3.3, '#ffd65a')
+    if (terrain && p.kind === 'detour') disk(...xy(p), 3.3, '#ffd65a')
   }
   stroke(route, '#194e56', 6)
   stroke(route, '#b0d8bf', 3)
@@ -126,29 +135,33 @@ function chart(w, r) {
         b = route[i],
         p = (wave.metres - info.metres[i - 1]) / (info.metres[i] - info.metres[i - 1])
       const [x, y] = xy({ x: a.x + p * (b.x - a.x), z: a.z + p * (b.z - a.z) })
-      const offset = number === 0 ? 17 : 0
-      disk(x, y, 4.9, number < r.ride.count ? '#ffdf3b' : '#ff6e60')
+      const current = number === r.ride.count
+      disk(x, y, current ? 5.5 : 3.8, number < r.ride.count ? '#ffdf3b' : '#ff6e60')
+      if (!current && (number + 1) % 5 !== 0) continue
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
       ctx.font = 'bold 11px Arial'
       ctx.fillStyle = '#fff8df'
-      ctx.fillText(number + 1, x + (x < width * 0.5 ? 13 : -13), y + offset - 2)
+      ctx.fillText(number + 1, x + (x < width * 0.5 ? -13 : 13), y + (number === 0 ? 14 : -2))
     }
-  if (w.map.dodge) {
-    const [x, y] = xy(route.at(-1))
-    disk(x, y, 7, '#fff9b1')
-    disk(x, y, 4, '#f59312')
-  } else
+  if (!w.map.dodge)
     for (const [j, p] of info.chapters.entries()) {
       const [x, z] = xy(route[p.i])
-      disk(x, z, 8.6, '#063846')
-      disk(x, z, 7.2, p.i < r.trip.next ? '#ffe558' : '#fffbec')
+      const size = width < 220 && info.chapters.length > 12 ? 6.25 : 7.2
+      const finish = w.map.short && p.i === route.length - 1
+      disk(x, z, size + 1.4, '#063846')
+      disk(x, z, size, finish ? '#ffb736' : p.i < r.trip.next ? '#ffe558' : '#fffbec')
       ctx.fillStyle = '#054c5c'
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
-      ctx.font = 'bold 10px Arial'
+      ctx.font = 'bold ' + (size < 7 ? 9 : 10) + 'px Arial'
       ctx.fillText(j + 1, x, z + 0.55)
     }
+  if (w.map.dodge || (w.map.short && info.chapters.at(-1).i !== route.length - 1)) {
+    const [x, y] = xy(route.at(-1))
+    disk(x, y, 7, '#fff9b1')
+    disk(x, y, 4, '#f59312')
+  }
   const [x, y] = xy(r)
   ctx.shadowColor = '#ffd837'
   ctx.shadowBlur = 12
@@ -196,17 +209,24 @@ export function travelUI({ game: r, world, mode, setMode, bind, input, refresh }
       else if (w.map.region && r.options.pace) r.ride.restore({ seed: r.ride.seed })
     }
     setMode('atlas')
-    $('atlasTitle').textContent = w.name + ' · ' + w.campaign.title
-    $('detail').textContent =
-      km(w.metrics.length) +
-      '　' +
-      w.campaign.minutes +
-      '　' +
-      w.campaign.reward +
-      ' ' +
-      r.trip.delivered +
-      '/' +
-      w.metrics.total
+    if (w.map.short) {
+      $('atlasTitle').textContent = w.name + ' · ' + (r.options.story ? stories[w.id].title : '自由跑酷')
+      $('detail').textContent = km(w.metrics.length) + '　彩羽 ' + r.feathers.size + '/3'
+      $('atlasTip').textContent =
+        (r.options.story ? '沿路帮助三位伙伴' : '沿路收集三根彩羽') + '，穿过' + w.gate + '。'
+    } else {
+      $('atlasTitle').textContent = w.name + ' · ' + w.campaign.title
+      $('detail').textContent =
+        km(w.metrics.length) +
+        '　' +
+        w.campaign.minutes +
+        '　' +
+        w.campaign.reward +
+        ' ' +
+        r.trip.delivered +
+        '/' +
+        w.metrics.total
+    }
     if (w.map.region) {
       $('detail').textContent += '　' + paces[r.ride.pace][0] + ' · 闪避 ' + r.ride.avoided + ' 次'
       $('atlasTip').textContent = w.map.race
@@ -313,6 +333,7 @@ export function travelUI({ game: r, world, mode, setMode, bind, input, refresh }
     const timber = r.map.trees && (roll || k === 'jump')
     const gap = Math.max(0, d - (timber ? timberLead : roll ? doorLead : 0))
     const cue =
+      !r.wing &&
       (timber || roll) &&
       gap <= Math.max(2.9, Math.min(r.speed * (k === 'jump' ? 0.43 : 0.47), 5.5)) &&
       !(roll ? r.spin : r.air)
@@ -321,23 +342,30 @@ export function travelUI({ game: r, world, mode, setMode, bind, input, refresh }
         ? '翻滚过低枝'
         : '跳过倒木'
       : q.task.kind.startsWith('friend')
-        ? '帮助' + stories[w.id].friends[+q.task.kind.at(-1)]
+        ? r.options.story
+          ? '帮助' + stories[w.id].friends[+q.task.kind.at(-1)]
+          : '收集' + ['珊瑚红', '海水蓝', '阳光金'][+q.task.kind.at(-1)] + '羽'
         : q.label
     const direction = Math.round(((q.heading - input.look.yaw) * 180) / Math.PI)
     $('needle').style.transform = 'rotate(' + direction + 'deg)'
     $('navigate').hidden = r.done || !!r.crash || active || !!r.nearby || !!r.flight
-    const prompt =
+    let prompt =
       k === 'path'
         ? '沿路前往' + q.goal.name
         : q.multi
           ? (k === 'swarm' ? '追萤火虫' : '踩亮花朵') + ' ' + (q.parts + 1) + '/3'
-          : (!touch && moves[k] ? moves[k] + ' · ' : '') + title
+          : (!r.wing && !touch && moves[k] ? moves[k] + ' · ' : '') + title
+    if (r.wing && k !== 'path') {
+      if (k === 'jump') prompt = '飞过金色光圈'
+      else if (k === 'launch') prompt = '落地后跳跃换乘'
+      else if (d < 22) prompt = '落地后' + prompt
+    }
     $('navigate').querySelector('span').textContent = cue
       ? (touch ? '现在' : '现在按 ' + moves[k] + ' ') + title
       : prompt + '　' + Math.round(gap) + '\u00a0m'
     $('navigate').classList.toggle('now', timber || roll ? cue : d < 7 && k !== 'path')
     $('atlasOpen').textContent =
-      (q.carry || w.campaign.reward + ' ' + q.delivered + '/' + w.metrics.total) +
+      (w.map.short ? km(q.covered) : q.carry || w.campaign.reward + ' ' + q.delivered + '/' + w.metrics.total) +
       '　' +
       pct(q.covered, w.metrics.length)
     if (w.map.dodge || r.ride?.active || r.ride?.down) {

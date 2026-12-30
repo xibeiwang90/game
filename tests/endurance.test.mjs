@@ -87,7 +87,7 @@ test('a seed picked up just before touchdown restores powered flight and steerin
   assert.ok(r.y > low && r.wing && r.stamina < 25)
 })
 
-test('the same stamina rules apply at long-route hoops without removing the timed flight limit', () => {
+test('long-route flights end on exhaustion, with no separate time limit at hoops', () => {
   for (const w of worlds) {
     const map = { ...destination(w, true).map, seeds: [] }
     const i = map.route.findIndex((p) => p.kind === 'jump')
@@ -110,8 +110,14 @@ test('the same stamina rules apply at long-route hoops without removing the time
     assert.ok(r.wing, w.id)
     near(r.stamina, 95)
     step(r, 720)
+    assert.ok(r.wing && !r.wing.landing, w.id)
+    near(r.stamina, 65)
+    step(r, 13 * 120)
+    assert.ok(r.wing?.exhausted, w.id)
+    near(r.stamina, 0)
+    step(r, 180)
     assert.ok(!r.wing && r.land && !r.crash, w.id)
-    assert.ok(r.stamina > 0, w.id)
+    assert.ok(r.stamina > 0 && r.stamina < 20, w.id)
   }
 })
 

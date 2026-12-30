@@ -14,7 +14,7 @@
   box-shadow:
     0 0.23em #126277,
     0 5px 13px #123c523d;
-  font-size: clamp(14px, 2.25vh, 22px);
+  font-size: clamp(14px, min(2.25vh, 2.15vw), 22px);
   font-weight: 900;
 }
 /* Keep the score and the clue book on the edge of the viewport. */
@@ -175,7 +175,7 @@
     top: auto;
   }
 }
-@media (pointer: fine) and (max-width: 720px) {
+@media (pointer: fine) and (max-width: 640px) {
   #hud #takeoff {
     top: calc(var(--gap) + var(--round) + 60px);
   }

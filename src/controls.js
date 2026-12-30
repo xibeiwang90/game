@@ -1,4 +1,4 @@
-import { pointAtRing, flightControl } from './soar.js'
+import { pointAtRing, flightControl, supportsFlight } from './soar.js'
 import { FollowLook } from './chase.js'
 import { CRUISE, SPRINT, WALK, clamp } from './course.js'
 const $ = (id) => document.getElementById(id)
@@ -49,6 +49,22 @@ export function controls(game, mode, commands) {
     speed = clamp(speed + n, 3, SPRINT)
     commands.tip('巡航速度  ' + speed + ' 米/秒', 0.82)
   }
+  function toggleFlight() {
+    if (mode() !== 'play' || game.multiplayer?.locked) return
+    if (!supportsFlight(game.map)) return commands.tip('请在长途冒险或飞行大地图中起飞')
+    if (game.ride?.active) return commands.tip('先躲开袭击，再起飞')
+    if (!flightControl(game)) return commands.tip('落地站稳后再起飞')
+    game.press('fly')
+  }
+  $('takeoff').addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return
+    e.preventDefault()
+    toggleFlight()
+  })
+  $('takeoff').addEventListener('click', (e) => {
+    e.currentTarget.blur()
+    if (e.detail === 0) toggleFlight()
+  })
   const jumpHeld = () => held.has('Space') || held.has('upTouch')
   function lift(code, cancelled = false) {
     if (!held.delete(code) || (code !== 'Space' && code !== 'upTouch') || jumpHeld()) return
@@ -137,12 +153,7 @@ export function controls(game, mode, commands) {
       }
       return
     }
-    if (k === 'KeyK') {
-      if (!flightControl(game))
-        commands.tip(game.map.open ? '先在地面稳住坐骑' : '大地图可自由飞行，长途到跳跃点附近可短飞')
-      else game.press('fly')
-      return
-    }
+    if (k === 'KeyK') return toggleFlight()
     if (k === 'KeyC' && game.map.open) {
       pointAtRing(game, look)
       return

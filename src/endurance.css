@@ -167,7 +167,13 @@ body[data-air] #hud #takeoff.fatigued,
     left: var(--bag-left);
     top: calc(var(--bag-top) + var(--bag-height) + 1.4 * var(--life-unit) + 69px);
     bottom: auto;
-    width: 8.6em;
+    width: min(8.6em, 50vw - var(--bag-left) - 60px);
+  }
+}
+@media (pointer: coarse) and (orientation: portrait) and (min-width: 641px) {
+  /* Leave room for both gauges below the route and interaction prompts. */
+  #hud:has(#stamina:not([hidden])) {
+    --action-row: calc(var(--gauge-row) + 102px);
   }
 }
 @media (pointer: coarse) and (orientation: portrait) and (max-width: 640px) and (max-height: 739px) {

@@ -1,6 +1,6 @@
 import { storage } from './profile.js'
 import { treasureStats } from './score.js'
-import { flightControl, chest } from './soar.js'
+import { supportsFlight, flightControl, chest } from './soar.js'
 import { LAUNCH_COST, SEED_BOOST, savedStamina } from './endurance.js'
 import { enduranceHud } from './endurance-ui.js'
 import { ground } from './course.js'
@@ -102,7 +102,6 @@ export function resumeSky(w, r) {
       lift: 0,
       trim: null,
       landing: !r.stamina || data.landing === true,
-      base: r.lastFloor,
       exhausted: !r.stamina,
       stalled: !r.stamina && Number.isFinite(data.stalled) ? Math.max(0, data.stalled) : 0,
     }
@@ -141,14 +140,16 @@ export function setupSky(w) {
 export function skyHud(r, look) {
   const map = r.map,
     air = !!r.wing,
-    flying = air || flightControl(r)
+    supported = supportsFlight(map)
   const gliding = !!r.wing?.exhausted
   const resting = !air && r.stamina < LAUNCH_COST
-  enduranceHud(r)
+  const ready = flightControl(r)
+  enduranceHud(r, supported)
   const button = $('takeoff')
-  button.hidden = !flying
+  // Keep the thumb target in place during jumps, rolls and recovery.
+  if (button.hidden === supported) button.hidden = !supported
   const verb = gliding ? '滑翔' : resting ? '回力中' : air ? (r.wing.landing ? '平飞' : '落地') : '起飞'
-  button.classList.toggle('fatigued', resting || gliding)
+  button.classList.toggle('fatigued', resting || gliding || !ready)
   if (button.lastElementChild.textContent !== verb) button.lastElementChild.textContent = verb
   if (document.body.dataset.air !== String(air)) {
     document.body.dataset.air = String(air)
@@ -164,9 +165,7 @@ export function skyHud(r, look) {
       ? touch
         ? '滑翔 · 转向'
         : '滑翔中 · 转向找落脚点'
-      : (map.open
-          ? '高度 ' + Math.round(r.y + chest) + ' m'
-          : '展翅 ' + Math.max(0, 4.8 - r.wing.age).toFixed(1) + ' 秒') + (touch ? '' : '　空格 ↑　J ↓')
+      : '高度 ' + Math.round(r.y + chest) + ' m' + (touch ? '' : '　空格 ↑　J ↓')
   }
   $('airHelp').hidden = !air
   if (!map.open) return
@@ -194,7 +193,7 @@ export function skyHud(r, look) {
         : Math.abs(dy) < 2
           ? '平飞'
           : (dy > 0 ? '↑ ' : '↓ ') + Math.round(Math.abs(dy)) + 'm'
-  const safe = $('trouble').hidden
+  const safe = $('trouble').hidden && ready
   $('navigate').querySelector('span').textContent =
     (next.name || '风环 ' + (r.focus + 1)) + ' · ' + distance + 'm' + (safe ? '　' + hint : '')
   $('navigate').classList.toggle('now', safe && distance < 20)

@@ -7,8 +7,10 @@ import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'
 import { birds, foods } from '../src/roster.js'
 import { stories } from '../src/tasks.js'
+import { worlds, route, routeInput } from './worlds.mjs'
 
-const url = new URL('../index.html?scene=home&mode=short', import.meta.url).href
+const url = new URL('../index.html?scene=home&mode=short&variant=8642', import.meta.url).href
+const home = worlds.find((w) => w.id === 'home')
 const shots = process.argv.includes('--shots')
 const out = new URL('../.tools/teams/', import.meta.url)
 if (shots) await mkdir(out, { recursive: true })
@@ -189,8 +191,10 @@ async function run(touch) {
     }
   }
 
-  // Walk north at the keyboard's cruise speed. Jump the stack of books to
-  // reach the study. The pancake must also accept a second press in mid-air.
+  const device = touch && (await context.newCDPSession(page))
+  const input = routeInput(page, step, device)
+  // Use the actual first leg, including the hoop and low doors. Check the
+  // pancake's extra bounce separately so it doesn't change the replay timing.
   async function adventure({ bird, food }) {
     await click('start')
     await step(13)
@@ -199,59 +203,53 @@ async function run(touch) {
     assert.equal(await text('area'), '阳光客厅')
     assert.ok((await text('quest')).includes(stories.home.title))
     assert.equal(await speed(), 0)
-    let device, finger
-    const send = (type, ...touchPoints) => device.send('Input.dispatchTouchEvent', { type, touchPoints })
-    if (touch) {
-      assert.ok(await el('stick').isVisible())
-      const box = await el('stick').boundingBox()
-      device = await context.newCDPSession(page)
-      finger = { x: box.x + box.width / 2, y: box.y + box.height / 2, id: 1 }
-      await send('touchStart', finger)
-      finger.y -= box.width * 0.2
-      await send('touchMove', finger)
-    } else await page.keyboard.down('w')
-    async function jump() {
-      if (!touch) return page.keyboard.press('Space')
-      const b = await el('jump').boundingBox()
-      const button = { x: b.x + b.width / 2, y: b.y + b.height / 2, id: 2 }
-      await send('touchStart', finger, button)
-      await send('touchEnd', button)
-    }
-    await step(15)
-    assert.ok((await speed()) > 6, current + ' did not move')
-    assert.ok(Number(await text('score')) > 0, current + ' did not collect a seed')
-    await jump()
-    await step(5)
-    await shot('jump')
+    if (touch) assert.ok(await el('stick').isVisible())
     if (food === 'pancake') {
-      await jump()
+      await input('Space')
+      await step(5)
+      await input('Space')
       assert.match(await text('message'), /油饼蓄力/)
+      await click('pause')
+      await click('restart')
     }
-    await step(28)
-    if (touch) await send('touchEnd')
-    else await page.keyboard.up('w')
+    let goal,
+      jumped = false
+    for (const [k, n] of route(home, true, bird, food).steps) {
+      if (k === 'help') break
+      if (k === 'scene') goal = home.map.route[n]
+      else if (k === 'Space' && !jumped) {
+        assert.ok((await speed()) > 6, current + ' did not move')
+        assert.ok(Number(await text('score')) > 0, current + ' did not collect a seed')
+        await input(k)
+        jumped = true
+      } else if (k === 'wait' && jumped && goal.kind === 'jump' && n >= 5) {
+        await step(5)
+        await shot('jump')
+        await step(n - 5)
+      } else await input(k, n)
+    }
+    assert.ok(jumped)
     await step(5)
     assert.equal(await speed(), 0)
-    assert.equal(await text('area'), '故事书房', current + ' did not jump over the books')
+    assert.equal(await text('area'), goal.name, current + ' did not reach the kitchen')
     assert.ok(await el('talk').isVisible(), current + ' did not reach the first friend')
     if (touch) {
       await click('talk')
       await step(2)
       await mode('quest')
-      assert.equal(await text('taskTitle'), stories.home.tasks[0][1])
-      assert.equal(await el('board').locator('button').count(), 9)
-      await click('suggest')
+      assert.equal(await text('taskTitle'), stories.home.tasks[1][1])
+      assert.equal(await el('board').locator('button').count(), 6)
+      const ingredient = (name) => el('board').locator('[aria-label*="' + name + '"]').tap()
+      await ingredient('小鱼')
+      assert.match(await text('response'), /食谱/)
       await page.waitForTimeout(300)
       await shot('quest')
       await click('leave')
       await mode('play')
       await click('talk')
       await step(2)
-      for (let turn = 0; turn < 24 && (await el('panel').isVisible()); turn++) {
-        await click('suggest')
-        await el('board').locator('button.target').tap()
-        await step(1)
-      }
+      for (const name of ['鸡蛋', '牛奶', '奶油', '草莓']) await ingredient(name)
+      await step(2)
       assert.equal(await page.locator('#plumes .got').count(), 1)
       await shot('reward')
       await mode('play')
@@ -269,7 +267,7 @@ async function run(touch) {
     assert.equal(await speed(), 0)
     await click('pause')
     await mode('pause')
-    assert.match(await text('summary'), /故事书房/)
+    assert.ok((await text('summary')).includes(goal.name))
     await click('pauseHome')
     await step(2)
     await mode('menu')

@@ -110,7 +110,9 @@ export function passport({ game, bind, setMode, mode, go }) {
           '<span>' +
           race.name +
           '</span><small>' +
-          (result ? '最佳 ' + result.time.toFixed(2) + ' 秒' : '目标 ' + race.par + ' 秒') +
+          (result?.course === race.course
+            ? '最佳 ' + result.time.toFixed(2) + ' 秒'
+            : '目标 ' + race.par + ' 秒') +
           '</small><strong>' +
           '★'.repeat(stars) +
           '☆'.repeat(3 - stars) +

@@ -1,10 +1,10 @@
 import { Track } from './track.js'
 
-// The three indices match the coloured waypoints on each map. There is no required order.
+// Indices match the feather colours. Each route sets the order of the encounters.
 export const stories = {
   home: {
     title: '栗栗的生日会',
-    intro: '小仓鼠要过生日啦！去书房、厨房和卧室帮忙吧。',
+    intro: '小仓鼠要过生日啦！去厨房、卧室和书房帮忙吧。',
     end: '开生日派对啦！',
     medal: '草莓蛋糕',
     icon: 'cake',
@@ -17,7 +17,7 @@ export const stories = {
   },
   forest: {
     title: '小啾回家记',
-    intro: '小鸟迷路啦！去花谷、花甸和古树庭院接它们回家。',
+    intro: '小鸟迷路啦！去铃兰溪谷、千年树洞和月影晶窟接它们回家。',
     end: '小鸟们到家啦！',
     medal: '萤光小蘑菇',
     icon: 'mushroom',
@@ -30,7 +30,7 @@ export const stories = {
   },
   snow: {
     title: '雪兔送礼物',
-    intro: '雪兔忙不过来啦！去松果坡、暖灯巷和广场帮忙送礼物。',
+    intro: '雪兔忙不过来啦！去滑雪场、山间集市和缆车站帮忙送礼物。',
     end: '礼物都送到啦！',
     medal: '星光礼盒',
     icon: 'gift',
@@ -43,7 +43,7 @@ export const stories = {
   },
   island: {
     title: '小海獭出航',
-    intro: '海獭船长准备出航！去花园、台地和广场召集船员。',
+    intro: '海獭船长准备出航！去珊瑚花园、蓝鲸瀑布和熔岩海岬召集船员。',
     end: '迎着海风出航啦！',
     medal: '日落帆船',
     icon: 'boat',

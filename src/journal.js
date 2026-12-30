@@ -39,19 +39,21 @@ export function earn(r, name, p) {
   storage.setItem('parrot-journal', JSON.stringify(b))
   return levelOf(b) > before ? levelOf(b) : 0
 }
-// Fastest time and most stars are independent personal records.
+// Keep stars and XP across course changes, but only compare like-for-like times.
 export function finishRace(r) {
   const current = podium(r),
     book = journal(),
-    key = r.map.race.id
-  const prev = book.races[key]
+    { id, course } = r.map.race
+  const prev = book.races[id]
   const best = {
+    course,
     stars: Math.max(prev?.stars || 0, current.stars),
-    time: Math.min(prev?.time ?? Infinity, current.time),
+    time: prev?.course === course ? Math.min(prev.time, current.time) : current.time,
+    legacyTime: prev?.course === course ? prev.legacyTime : prev?.time,
   }
   const bonus = 15 * (best.stars - (prev?.stars || 0))
   book.xp += bonus
-  book.races[key] = best
+  book.races[id] = best
   storage.setItem('parrot-journal', JSON.stringify(book))
   return { current, best, bonus }
 }

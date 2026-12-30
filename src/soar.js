@@ -10,15 +10,18 @@ const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 const approach = (x, target, limit) => x + clamp(target - x, -limit, limit)
 export const chest = 2.29
 
+export function supportsFlight(map) {
+  return !map.race && !map.dodge && !!(map.open || map.region)
+}
+
 export function flightControl(r) {
+  if (!supportsFlight(r.map)) return false
   if (r.done || r.crash || r.fall || r.flight || r.recovery > 0 || r.ride?.down || r.spin || r.ride?.active)
     return false
   if (r.wing) return true
-  if (!r.land && !(r.air && r.coyote > 0)) return false
-  if (r.map.open) return true
-  // A short flight is also an alternative to jumping at marked long-route crossings.
-  const q = r.trip
-  return !!r.map.region && !r.map.race && q?.goal.kind === 'jump' && gap(r, q.goal) < 34 && !r.air
+  // On a journey, finish a jump or a transfer before taking off again.
+  if (r.map.open) return !!r.land || (r.air && r.coyote > 0)
+  return !!r.land && !r.air
 }
 
 export function canSoar(r) {
@@ -53,8 +56,6 @@ export function toggleWings(r) {
     launch,
     runningLaunch: launch && (r.speed > 2 || gap(r, r.map.exit) > 1),
     trim: null,
-    base: floor,
-    point: r.trip?.next,
   }
   r.bounce = false
   r.started = r.air = true
@@ -174,7 +175,6 @@ export function fly(r, dt, input, ground) {
     w.trim = null
     if (axis > 0) w.landing = false
   }
-  if (!m.open && (r.trip.next !== w.point || w.age > 4.8)) w.landing = true
   if (w.lift && r.y >= w.lift - 0.08) w.lift = 0
   const aim = w.trim ?? (w.lift || null)
   const up = (w.launch && r.focus === 0 && aim !== null) || b === 'eclectus' ? 13 : 9.5
@@ -193,7 +193,13 @@ export function fly(r, dt, input, ground) {
             : clamp((aim - r.y) * 5, -down, up)
   const reversing = r.vy * vertical < 0
   r.vy = approach(r.vy, vertical, dt * (b === 'galah' ? 55 : 42) * (reversing ? 2 : 1))
-  let y = Math.min(r.y + dt * r.vy, m.open ? m.ceiling - chest - 1.2 : w.base + 5.5)
+  // Below the 10.86 m lintels, leave room for the 3.4 m rider and a 0.6 m
+  // step down across a railway gap. Ease down gently as the floor changes.
+  const limitY =
+    m.region === 'home'
+      ? Math.max((r.land?.y ?? r.lastFloor) + 6.8, oy - down * dt)
+      : m.ceiling - chest - 1.2
+  let y = Math.min(r.y + dt * r.vy, limitY)
   if (y <= oy && r.vy > 0) r.vy = 0
   // Automatic take-off below a frame may hover against its underside, but
   // must not lift the bird through the rim or punish a hands-off ascent.
@@ -261,11 +267,6 @@ export function fly(r, dt, input, ground) {
     // crashCheck already tested the full upright body at this exact position.
     // A second, wider clearance check would strand the bird over a cleared log.
     landOnSeed(r, land)
-  }
-  if (!m.open && w.age > 6.6 && r.wing) {
-    r.wing = null
-    r.air = true
-    r.vy = Math.min(0, r.vy)
   }
   r.trip?.step(dt)
   r.collect()

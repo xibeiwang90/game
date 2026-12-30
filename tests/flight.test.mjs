@@ -5,6 +5,7 @@ import { canSoar, pointAtRing } from '../src/soar.js'
 import { rangeOf } from '../src/ranges.js'
 import { worlds } from '../src/worlds.js'
 import { destination } from '../src/journeys.js'
+import { sprintCup, timed } from '../src/trials.js'
 import { birds } from '../src/roster.js'
 import { hitWood, woodIndex } from '../src/timber-collision.js'
 const dt = 1 / 120
@@ -86,7 +87,58 @@ test('sustained sharp turns tip the seed, recovery permits flight, a brief turn 
   step(r, 216)
   assert.ok(!r.ride.down && canSoar(r))
 })
-test('long crossings allow controlled flight only at marked jumps and keep existing tasks', () => {
+test('all four long adventures support flight from ordinary ground, including after a checkpoint reload', () => {
+  for (const w of worlds) {
+    const { map } = destination(w, true)
+    const r = make(map)
+    assert.ok(canSoar(r), w.id)
+    r.press('fly')
+    step(r, 8 * 120)
+    assert.ok(r.wing && !r.wing.landing && r.y > 3, w.id)
+    assert.equal(r.trip.next, 1)
+    const save = r.trip.saved
+    const resumed = make(map)
+    assert.ok(resumed.trip.restore(save, ground))
+    assert.equal(resumed.stamina, r.stamina)
+    assert.ok(resumed.land && !resumed.wing && canSoar(resumed))
+    resumed.press('fly')
+    step(resumed, 120)
+    assert.ok(resumed.wing && resumed.y > 3)
+    resumed.press('fly')
+    step(resumed, 150)
+    assert.ok(resumed.land && !resumed.air && !resumed.crash)
+  }
+})
+test('trials, dodge challenges and the short courses keep their original movement rules', () => {
+  for (const w of worlds) {
+    const race = sprintCup.find((entry) => entry.world === w.id)
+    for (const mode of [w, destination(w, true, true), timed(destination(w, true), race)]) {
+      const r = make(mode.map)
+      assert.ok(!canSoar(r))
+      r.press('fly')
+      assert.ok(!r.air && !r.wing)
+    }
+  }
+})
+test('climbing through the house corridors stays below both door frames', () => {
+  const { map } = destination(worlds.find((w) => w.id === 'home'), true)
+  for (const { p, q } of map.transfers) {
+    for (const [from, to] of [[p, q], [q, p]]) {
+      const r = make(map)
+      const length = Math.hypot(to.x - from.x, to.z - from.z)
+      const x = (to.x - from.x) / length
+      const z = (to.z - from.z) / length
+      Object.assign(r, { x: from.x, y: from.y, z: from.z, land: ground(from.x, from.z, map) })
+      r.press('fly')
+      step(r, 160, { ascend: 1 })
+      assert.ok(r.y > from.y + 6 && r.y < from.y + 7)
+      step(r, Math.ceil(((length + 3) / SPRINT) * 120), { x, z, ascend: 1, limit: SPRINT })
+      assert.ok(r.wing && !r.crash && r.land)
+      assert.ok((r.x - to.x) * x + (r.z - to.z) * z > 0)
+    }
+  }
+})
+test('flying through a long-route hoop advances the quest without forcing a landing', () => {
   let tally = 0
   for (const base of worlds) {
     const w = destination(base, true),
@@ -94,8 +146,6 @@ test('long crossings allow controlled flight only at marked jumps and keep exist
     for (const [i, p] of m.route.entries()) {
       if (p.kind !== 'jump') continue
       const r = make(m)
-      r.trip.next = m.route.findIndex((p) => p.kind === 'path')
-      assert.ok(!canSoar(r))
       r.trip.next = i
       const q = m.route[i - 1],
         angle = Math.atan2(p.x - q.x, q.z - p.z)
@@ -111,6 +161,9 @@ test('long crossings allow controlled flight only at marked jumps and keep exist
       r.press('fly')
       for (let n = 0; n < 440 && r.wing && r.trip.next === i; n++) r.tick(dt, { x, z, limit: 8 })
       assert.ok(r.trip.next > i, base.id + ' jump ' + i)
+      step(r, 120)
+      assert.ok(r.wing && !r.wing.landing, base.id + ' keep flying ' + i)
+      r.press('fly')
       step(r, 220)
       assert.ok(!r.wing && !r.crash && !r.air && r.land, base.id + ' landing ' + i)
       tally++

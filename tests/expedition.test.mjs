@@ -117,6 +117,42 @@ test('Reaching a story prop does not skip its required input or any earlier obje
   assert.equal(home.done, false)
 })
 
+test('flying above a ground objective or the finish leaves it available for landing', () => {
+  for (const w of stages) {
+    const r = fresh(w)
+    const q = r.trip
+    q.next = q.route.findIndex((p) => ['key', 'swarm', 'parcel', 'shell'].includes(p.kind))
+    const next = q.next
+    const item = q.aim
+    place(r, item)
+    r.press('fly')
+    assert.ok(r.wing)
+    r.y += 5
+    q.step(step)
+    assert.equal(q.next, next)
+    assert.equal(q.parts, 0)
+    r.press('fly')
+    for (let i = 0; i < 150 && r.wing; i++) r.tick(step)
+    assert.ok(!r.wing && !r.crash, w.id)
+    assert.ok(q.next > next || q.parts === 1, w.id)
+    q.next = q.route.length - 1
+    r.feathers = new Set([0, 1, 2])
+    place(r, r.map.exit)
+    r.press('fly')
+    assert.ok(r.wing)
+    r.y += 5
+    r.collect()
+    assert.equal(r.done, false)
+    // Land in front of the solid arch, then go through it on foot.
+    r.z += 3
+    r.press('fly')
+    for (let i = 0; i < 150 && r.wing; i++) r.tick(step)
+    assert.ok(!r.wing && !r.crash && !r.done, w.id)
+    for (let i = 0; i < 100 && !r.done; i++) r.tick(step, { z: -1 })
+    assert.ok(r.done && !r.wing, w.id)
+  }
+})
+
 test('Forest at cruise pace is close to ten minutes, without counting puzzle time', () => {
   const { seconds, r } = plan(byId('forest'))
   assert.ok(seconds > 510 && seconds < 630)

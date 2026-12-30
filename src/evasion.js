@@ -1,30 +1,43 @@
 // The short challenge borrows terrain from each full journey. The quest and save
 // remain separate, with a new arch at the end of the selected section.
 import { patrols, paceOf, paces, foes } from './waves.js'
+import { routeSection } from './expedition.js'
+// Marks are metres along the trail. Leave room for a full warning before
+// each transfer and the finish, and put jumping attacks on straight runs.
 const courses = {
-  forest: ['鹰影追逐', 6, [5, 44, 100, 158, 210, 268], 'ehmehm'],
-  home: ['逃出大手', 13, [6, 52, 108, 165, 226, 290], 'hmhehm'],
-  snow: ['雪岭突围', 8, [6, 61, 114, 166, 223, 285, 342, 389], 'meehmhem'],
-  island: ['海风追击', 11, [6, 52, 104, 164, 217, 266, 315, 365], 'ehmemheh'],
+  forest: ['鹰影追逐', 40, {
+    eagle: [5, 158, 323, 504, 666, 793, 1093, 1275, 1392, 1585, 1752, 1936],
+    hand: [44, 210, 386, 587, 854, 950, 1211, 1460, 1676, 1872],
+    monster: [100, 268, 444, 728, 1029, 1145, 1330, 1521, 1814],
+  }],
+  home: ['逃出大手', 78, {
+    eagle: [165, 435, 610, 755, 970, 1170, 1312, 1507, 1646, 1794, 2041],
+    hand: [6, 108, 226, 365, 679, 826, 1040, 1242, 1385, 1573, 1855, 1985],
+    monster: [52, 290, 515, 900, 1106, 1439, 1715, 1916],
+  }],
+  snow: ['雪岭突围', 42, {
+    eagle: [61, 114, 342, 565, 734, 939, 1093, 1217, 1338, 1588, 1774, 2003],
+    hand: [166, 285, 450, 621, 798, 1034, 1276, 1527, 1713, 1888],
+    monster: [6, 223, 389, 507, 675, 876, 1154, 1415, 1644, 1829, 1945],
+  }],
+  island: ['海风追击', 51, {
+    eagle: [6, 164, 315, 522, 656, 906, 1107, 1297, 1465, 1589, 1787, 1987],
+    hand: [52, 266, 365, 589, 777, 1026, 1233, 1529, 1723, 1905, 2115],
+    monster: [104, 217, 457, 713, 828, 963, 1172, 1407, 1654, 1847, 2051],
+  }],
 }
-const kind = { e: 'eagle', h: 'hand', m: 'monster' }
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 const limit = (v, l, h) => Math.min(h, Math.max(l, v))
 export function dodgeCourse(id, data) {
-  const [title, end, marks, order] = courses[id]
+  const [title, end, marks] = courses[id]
   const route = data.route.slice(0, end + 1).map((p, i) => ({
     ...p,
     kind: i === 0 ? 'start' : i === end ? 'end' : ['launch', 'land'].includes(p.kind) ? p.kind : 'path',
   }))
-  const waves = marks.map((metres, i) => ({ metres, type: kind[order[i]] }))
-  const exit = route.at(-1)
-  const seeds = data.seeds
-    .filter((p) => route.some((q) => distance(p, q) < 33))
-    .map((p, id) => ({ ...p, id }))
-  const transfers = data.transfers.filter((t) =>
-    route.some((p) => p.kind === 'launch' && distance(p, t.p) < 0.1),
-  )
-  const map = { ...data, route, exit, seeds, feathers: [], obstacles: [], transfers, dodge: { waves } }
+  const waves = Object.entries(marks)
+    .flatMap(([type, xs]) => xs.map((metres) => ({ metres, type })))
+    .sort((a, b) => a.metres - b.metres)
+  const map = { ...routeSection(data, route), obstacles: [], dodge: { waves } }
   const campaign = {
     title,
     minutes: waves.length + ' 波袭击',
