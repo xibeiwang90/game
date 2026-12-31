@@ -33,10 +33,14 @@ export function resumeData(w) {
 }
 const km = (d) => (Math.round(Math.round(d) / 10) / 100).toFixed(2) + ' 公里'
 const pct = (n, total) => Math.min(100, Math.max(0, Math.floor((100 * n) / total))) + '%'
+function showItinerary(length, duration) {
+  $('itinerary').innerHTML =
+    '<span>路线图</span><div>' + km(length) + '<div class="routeTime">' + duration + '</div></div>'
+}
 export function setupRoute(w) {
   document.body.dataset.long = String(!!w.map.route)
   if (w.map.short) {
-    $('itinerary').innerHTML = '<span>路线图</span>' + km(w.metrics.length) + ' · 冲刺约 2 分半'
+    showItinerary(w.metrics.length, '冲刺约 2 分半')
     $('routeHelp').textContent += matchMedia('(pointer:coarse)').matches
       ? '点箭头对准下个路标，点进度条看全图。'
       : '按 C 对准下个路标，M 看全图。'
@@ -61,7 +65,7 @@ export function setupRoute(w) {
       : 'K 起飞或落地，空格上升，J 下降。落地后做任务。'
   if (w.map.dodge)
     $('routeHelp').textContent = w.campaign.intro + ' 猛禽可翻滚躲开，大手要离开红圈，毛刺怪可以跳过去。'
-  $('itinerary').innerHTML = '<span>路线图</span>' + km(w.metrics.length) + ' · ' + w.campaign.minutes
+  showItinerary(w.metrics.length, w.campaign.minutes)
 }
 function chart(w, r) {
   const { route, info } = r.trip

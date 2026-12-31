@@ -12,6 +12,7 @@
     "test:display": "node tests/display.mjs",
     "test:install": "node tests/install.mjs",
     "test:landscape-layout": "node tests/landscape-layout.mjs",
+    "test:portrait-layout": "node tests/portrait-layout.mjs",
     "test:long-flight": "node tests/long-flight.mjs",
     "test:sky": "node tests/sky.mjs && node tests/sky.mjs --touch",
     "test:wardrobe": "node tests/wardrobe.mjs",

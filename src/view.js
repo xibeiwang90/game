@@ -196,6 +196,7 @@ export function createRenderer(canvas) {
 }
 export async function createView(renderer, world, options) {
   const canvas = renderer.domElement
+  const lobbyPreview = document.getElementById('lobbyPreview')
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
   const { feathers, exit, obstacles } = world.map,
     pads = padsOf(world.map)
@@ -494,7 +495,9 @@ export async function createView(renderer, world, options) {
     roll = new T.Quaternion()
   const rider = { root, pivot, seed, feet, axis, roll }
   let tracking = false
+  let preview = null
   function resize() {
+    preview = null
     w = canvas.clientWidth
     h = canvas.clientHeight
     camera.aspect = w / Math.max(h, 1)
@@ -807,7 +810,15 @@ export async function createView(renderer, world, options) {
       const clearance = floor?.bridge || run.land?.bridge ? 12 : 13.8
       cy = Math.min(cy, Math.min(floor?.y ?? run.lastFloor, run.lastFloor) + clearance)
     }
-    const menuH = portrait ? Math.max(12.8, 6.1 / camera.aspect) : Math.max(7.08, 9.5 / camera.aspect)
+    let menuH = portrait ? Math.max(12.8, 6.1 / camera.aspect) : Math.max(7.08, 9.5 / camera.aspect)
+    let menuY = portrait ? (state === 'choose' ? -1.57 : 0.75) : 1.22
+    // Keep the last lobby framing for the transition into play. The mounted
+    // bird is about 3.6 world units tall, centered 1.75 units above the ground.
+    if (portrait && state === 'menu') preview = lobbyPreview.getBoundingClientRect()
+    if (preview?.height && state !== 'choose' && b < 1) {
+      menuH = Math.max(menuH, 3.6 * h / preview.height)
+      menuY = 1.75 + menuH * ((preview.top + preview.height / 2) / h - 0.5)
+    }
     const angle = mix(portrait ? 43 : 39, fov + 4.7 * sway, b)
     const menuD = menuH / (2 * Math.tan(T.MathUtils.degToRad((portrait ? 43 : 39) * 0.5)))
     const menuOff = portrait ? 0 : -menuH * camera.aspect * 0.207
@@ -816,7 +827,7 @@ export async function createView(renderer, world, options) {
     camera.updateProjectionMatrix()
     camera.position.set(
       mix(x + menuOff, cx, b),
-      mix((portrait ? (state === 'choose' ? -1.57 : 0.75) : 1.22) + menuD * sin(menuPitch), cy, b),
+      mix(menuY + menuD * sin(menuPitch), cy, b),
       mix(z + menuD * cos(menuPitch), cz, b),
     )
     camera.rotation.order = 'YXZ'

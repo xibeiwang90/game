@@ -61,6 +61,7 @@ export function setupShop({ game, bind, mode, setMode, view, notice, sound }) {
 
   function balance(next = wardrobe()) {
     data = next
+    $('shopLink').querySelector('.menuCoins').classList.toggle('large', data.coins >= 1000000)
     for (const el of document.querySelectorAll('.menuCoins b'))
       el.textContent = data.coins.toLocaleString('en-US')
     $('pocket').setAttribute('aria-label', data.coins + ' 积分，打开鸟宝衣橱')
